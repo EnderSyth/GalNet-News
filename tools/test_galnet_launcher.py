@@ -116,6 +116,7 @@ class LauncherTests(unittest.TestCase):
         self.stopped(handle)
         log = (self.data / "companion.log").read_text(encoding="utf-8")
         self.assertEqual(log.count("GalNet listening"), 1)
+        self.assertIn(f"GalNet listening on http://localhost:{self.env['GALNET_PORT']}/", log)
         self.assertIn(f"PID {pid}", log)
         self.assertIn("GalNet stopped", log)
         self.assertNotIn("Debug logging on", log)

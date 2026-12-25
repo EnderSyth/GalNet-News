@@ -21,7 +21,7 @@ INSTALL
 5. Start X4 and open Settings > Extensions. Check that X4Native and GalNet Bridge are on.
    Turn Protected UI Mode off. X4Native cannot load with it.
 6. Restart X4 and load a game.
-7. Open http://127.0.0.1:8474/ in your browser.
+7. Open http://localhost:8474/ in your browser.
 
 The first reports appear after a few minutes of play.
 

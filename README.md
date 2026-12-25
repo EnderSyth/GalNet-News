@@ -38,7 +38,7 @@ DLCs are optional.
    If you see `extensions\GalNet-1.15\galnet_bridge` instead, move `galnet_bridge` up into `extensions`. X4 does not look any deeper.
 5. Start X4 and open **Settings > Extensions**. **X4Native** and **GalNet Bridge** must be on. Set **Protected UI Mode** to **Off**. X4 warns you about this, because the setting protects your PC from harmful mods. X4Native cannot load with it, so turn it off only if you trust the mods you use.
 6. Quit X4, start it again and load a game.
-7. Open <http://127.0.0.1:8474/> in a browser on the same PC and bookmark it. In the Steam overlay, press Shift+Tab and use its web browser.
+7. Open <http://localhost:8474/> in a browser on the same PC and bookmark it. In the Steam overlay, press Shift+Tab and use its web browser.
 
 **Live** at the top means that GalNet receives your game. The first reports appear after a few minutes, because GalNet reports changes from the moment you start it. Fleet counts and trade risk take longer to fill in.
 

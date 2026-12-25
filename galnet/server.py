@@ -455,7 +455,7 @@ def main():
                 stop = threading.Event()
                 stack.callback(stop.set)
                 threading.Thread(target=rewrite.worker, args=(args.db, args.model, stop), daemon=True).start()
-            message = f"GalNet listening on http://127.0.0.1:{args.port}/ ({args.model or 'procedural'})"
+            message = f"GalNet listening on http://localhost:{args.port}/ ({args.model or 'procedural'})"
             if args.lan:
                 message += f", open to your network at http://{network_address()}:{args.port}/"
             logging.info("%s PID %s", message, os.getpid())

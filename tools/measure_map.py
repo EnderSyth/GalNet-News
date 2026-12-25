@@ -44,7 +44,7 @@ def describe(frame):
 
 if __name__ == "__main__":
     try:
-        with urllib.request.urlopen("http://127.0.0.1:8474/map/live", timeout=3) as response:
+        with urllib.request.urlopen("http://localhost:8474/map/live", timeout=3) as response:
             print(describe(json.load(response)))
     except (urllib.error.URLError, TimeoutError, ValueError) as error:
         sys.exit(f"Map telemetry unavailable ({error}).")

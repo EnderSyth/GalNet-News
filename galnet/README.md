@@ -2,9 +2,9 @@
 
 This guide explains what the pages show and how GalNet works. To install it, see the [main README](../README.md).
 
-GalNet starts with X4. Open [GalNet](http://127.0.0.1:8474/) in your browser. See [Companion startup](#companion-startup) for storage and manual startup.
+GalNet starts with X4. Open [GalNet](http://localhost:8474/) in your browser. See [Companion startup](#companion-startup) for storage and manual startup.
 
-For development, run `python galnet/server.py` from the repository root on Windows with Python 3.11 or newer. Open [GalNet](http://127.0.0.1:8474/) on a second display on the same PC. Stop a foreground server with Ctrl+C. The app uses the Python standard library and runs locally.
+For development, run `python galnet/server.py` from the repository root on Windows with Python 3.11 or newer. Open [GalNet](http://localhost:8474/) on a second display on the same PC. Stop a foreground server with Ctrl+C. The app uses the Python standard library and runs locally.
 
 - **Demo** shows fictional bulletins and missions if there is no saved or live snapshot. Demo content stays out of SQLite and AI requests.
 - **Live** shows the ship, sector, active mission, offer count, territory totals and diplomacy matrix. The bridge reports faction sector counts and ownership changes. Named locations and operations can also appear in public X4 news. Individual mission offer descriptions are a demo feature.
@@ -66,7 +66,7 @@ Anyone on that network can then read your GalNet pages, so leave it off on netwo
 
 Select **Open full map** below the map to switch views in the same tab. The first visit opens the sector in focus. Use **GalNet** in the map toolbar to return to the previous news view and filters, or **Read its reports in GalNet** to see reports for the selected sector. A headline in the side column opens that story in GalNet, with the sector as a filter. Reopening the map from the same context preserves its position and zoom. Only the active view polls for updates.
 
-The [/map](http://127.0.0.1:8474/map) bookmark, browser Back and Forward, and opening links in a separate tab with Ctrl+click still work.
+The [/map](http://localhost:8474/map) bookmark, browser Back and Forward, and opening links in a separate tab with Ctrl+click still work.
 
 - **WASD** pans the full map. Hold two keys to move diagonally. Panning stops ship following and keeps the selection. Search accepts letters normally. With the map canvas focused, the arrow keys also move the view and **+** and **−** zoom.
 - **Zoomed out**, the map keeps highways, wharfs, shipyards, headquarters and your selected ship visible. Green dots mark sectors where you own something. Sectors under attack and those with the most reports show their names. Hover over a sector for its owner, plans and reports. Turn individual layers off in the bar below the map.
@@ -391,7 +391,7 @@ Startup messages, errors and the survey durations that the map needs are always 
 
 ### Bridge
 
-With debug logging on, hover over **Live** to inspect the bridge's work during the latest 60 one-second buckets of real time. The same figures are available as `performance` in [the local snapshot](http://127.0.0.1:8474/snapshot). The first minute fills gradually. Session counters reset at game load. An older build can omit the timing block. When the 64 KiB channel is full, the bridge leaves out the oldest incidents that do not fit.
+With debug logging on, hover over **Live** to inspect the bridge's work during the latest 60 one-second buckets of real time. The same figures are available as `performance` in [the local snapshot](http://localhost:8474/snapshot). The first minute fills gradually. Session counters reset at game load. An older build can omit the timing block. When the 64 KiB channel is full, the bridge leaves out the oldest incidents that do not fit.
 
 The frame cost adds up the native observation handlers since the preceding UI tick and the current tick's work. The summary covers completed ticks, so a publication's own cost appears on the next snapshot. The two counters use strict thresholds of 0.5 ms and 1 ms. A frame above 1 ms counts toward both. These are monitoring targets and do not throttle collection. The 99th percentile is an upper bound from a fixed histogram.
 
