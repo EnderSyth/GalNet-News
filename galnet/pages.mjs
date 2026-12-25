@@ -419,9 +419,9 @@ export function pagesPanel(tools) {
       const value = (id, p) => rank === 'traders' ? fleet(p) : rank === 'built' ? compact(p.built.credits)
         : [line(s.shortTrend, id), p.short.credits ? compact(p.short.credits) : el('small', '', 'None flagged')]
       return {title: sector ? local ? compact(local[0]) + ' short' : 'No shortages flagged' : compact(sum(all.map(([, p]) => p.short.credits))) + ' short',
-        lines: [sector ? local ? count(local[1], 'station') + ' in this sector ' + (local[1] === 1 ? 'is' : 'are') + ' missing wares.' : 'GalNet only sees stations that X4 flags as short.'
+        lines: [sector ? local ? count(local[1], 'station') + ' in this sector ' + (local[1] === 1 ? 'is' : 'are') + ' missing wares.' : 'GalNet News only sees stations that X4 flags as short.'
           : 'What stations are missing, at average prices, after deliveries on the way.'],
-        about: [!sector && 'GalNet only sees stations that X4 flags as short.', 'GalNet does not read what stations produce or use, so a large shortfall can also mean a large economy.',
+        about: [!sector && 'GalNet News only sees stations that X4 flags as short.', 'GalNet News does not read what stations produce or use, so a large shortfall can also mean a large economy.',
           rank === 'short' && !sector && s.shortTrend && SCALE],
         rows: all.map(([id, p]) => factionRow(id, value(id, p), bar([[worth(p) / peak, color(id)]]),
           p.short.stations ? count(p.short.stations, 'station') + ' short, mostly of ' + together(p.short.wares.map(([ware]) => ware)) : 'No stations flagged as short',
@@ -440,7 +440,7 @@ export function pagesPanel(tools) {
       }
       const found = major.length + other.length
       return {title: state.search ? found ? count(found, 'match', 'matches') : 'No match' : count(found, 'faction'),
-        lines: ['Select a faction for everything GalNet knows about it.'],
+        lines: ['Select a faction for everything GalNet News knows about it.'],
         rows: [...(major.length ? [heading('Major factions'), ...major.map(row)] : []), ...(other.length ? [heading('Smaller groups'), ...other.map(row)] : [])],
         none: 'No faction has a name or code like this.'}
     },
@@ -486,7 +486,7 @@ export function pagesPanel(tools) {
         lines: ['Estimated at average prices. Check the offer before you fly.',
           !byWare && rated < rows.length ? el('span', '', el('i', 'unrated', UNRATED), s.rated ? ' Too few losses on record to rate the risk. That does not mean safe.' : ' Risk is not measured yet. That does not mean safe.') : null,
           hostile ? count(hostile, 'shortage') + ' left out at stations of factions that attack you.' : null],
-        about: ['GalNet does not read real buy offers yet. It compares each station\'s stock and incoming deliveries with its target.',
+        about: ['GalNet News does not read real buy offers yet. It compares each station\'s stock and incoming deliveries with its target.',
           rows.length ? (rated ? rated + ' of ' + rows.length + ' are' : 'None are') + ' in sectors with enough data for a risk rating. It compares losses there with the average for all civilian ships, and says nothing about the way there.' : null],
         rows: list, none: narrowed ? 'Nothing matches all of these filters.' : 'No station is short of wares worth 100K Cr or more.'}
     }

@@ -4,7 +4,7 @@
 .DESCRIPTION
   Validates first, and backs up any installed copy to backups\ before replacing it.
   Only extensions\<Name> is touched. Use -WhatIf to preview.
-  Stops if X4 or a program inside the installed mod is running. Keeps the GalNet companion's manual-only.txt.
+  Stops if X4 or a program inside the installed mod is running. Keeps the GalNet News companion's manual-only.txt.
 .EXAMPLE
   ./tools/Deploy-Mod.ps1 galnet_bridge -WhatIf
 #>

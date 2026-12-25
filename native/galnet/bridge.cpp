@@ -599,7 +599,7 @@ void tick() {
     }
 }
 
-// Settings > Extensions > GalNet Bridge. Off for players: no timers and no extra log lines.
+// Settings > Extensions > GalNet News. Off for players: no timers and no extra log lines.
 void setDebug(bool on) {
     if (on == debug) return;
     debug = on;

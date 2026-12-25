@@ -462,7 +462,7 @@ export const demo = {
 
 // No timings on older bridges, or when game data needs the entire mapping.
 export function performanceNote(p, collection) {
-  if (collection?.available === false) return 'Analytics channel unavailable. Check the GalNet Bridge log.'
+  if (collection?.available === false) return 'Analytics channel unavailable. Check the GalNet News log.'
   if (!p?.count || !p.stages || !p.session) return ''
   const ms = n => Number(n).toFixed(3) + ' ms'
   const lines = [

@@ -186,12 +186,16 @@ function drawFigure(item) {
   return parts
 }
 
+function reportLocation(item) {
+  return item.location === 'GalNet' ? 'GalNet News' : item.location
+}
+
 function drawLead(item) {
   let original = false
   function show() {
     const copy = original ? item.original : item
     const meta = el('p', item.mission ? 'meta mission' : 'meta', el('b', '', item.label ?? kind(item)),
-      el('span', '', item.where ?? item.location ?? ''))
+      el('span', '', item.where ?? reportLocation(item) ?? ''))
     if (Number.isFinite(item.time)) meta.append(el('time', '', clock(item.time)))
     const title = el('h2', copy.title.length > 75 ? 'long' : '', copy.title)
     const period = coverage(item)
@@ -251,7 +255,7 @@ function drawThread(item) {
     button('', () => openAt(plain(e.location), e.id), el('time', '', clock(e.time)), el('span', '', e.title))))]
 }
 
-function storyRow(item, {title = item.title, detail = item.location, action, marks = [], stake, value} = {}) {
+function storyRow(item, {title = item.title, detail = reportLocation(item), action, marks = [], stake, value} = {}) {
   const where = el('span', 'where', el('span', 'storyKind', kind(item)),
     detail ? el('span', 'storyDetail', ' · ' + detail) : null)
   const extras = stake || value ? el('span', 'storyExtras', stake, value) : null
@@ -277,7 +281,7 @@ function current() {
   const news = data.news.filter(item => (!state.channel || item.channels.includes(state.channel)) &&
     (!state.sector || sectorsOf(item).includes(state.sector)))
   if (!state.sector || news.length) return {news, lead: news.find(item => item.id === state.id) ?? news[0] ?? {
-    label: 'GalNet', where: '', title: 'Nothing to report', body: 'No reports match in ' + span(state.hours) + '. Try All reports or a longer time range.'}}
+    label: 'GalNet News', where: '', title: 'Nothing to report', body: 'No reports match in ' + span(state.hours) + '. Try All reports or a longer time range.'}}
   const near = nearbyReports(data.news, state.sector, galaxy?.byName)
   return {news: near ?? [], nearby: near !== null, lead: {label: 'Sector', where: ownerName(state.sector), title: state.sector,
     body: 'No reports from this sector in ' + span(state.hours) + '.' + (near?.length ? ' The closest reports are listed below.' : '')}}
@@ -350,7 +354,7 @@ function render() {
     $('page').setAttribute('aria-label', state.profile ? 'Faction profile' : over ? 'Factions' : LAYERS[layer])
     if (pages) {
       if (pages.draw(data) && lossScroll) scrollBack()
-    } else if (changed('page', 'missing')) $('pageSummary').replaceChildren(el('p', '', 'Restart the GalNet server to load this page.'))
+    } else if (changed('page', 'missing')) $('pageSummary').replaceChildren(el('p', '', 'Restart the GalNet News server to load this page.'))
   }
   if (losses) drawLosses()
   if (trade && risk) {
@@ -888,9 +892,9 @@ function mapHint() {
     reports: 'Select a sector to read its reports. Dark sectors are unclaimed.',
     losses: quiet ? 'No mapped losses in ' + period + '.' : 'Circle size shows ' +
       (state.metric === 'count' ? 'assets lost' : 'value lost') + '. Color shows who lost most. Select a sector to filter.',
-    trade: ['trade', 'empire'].includes(state.layer) ? risk?.hint() ?? 'Restart the GalNet server to load trade risk.' : '',
-    plans: secret ? 'Intelligence reports are hidden.' : !Object.keys(data.scores ?? {}).length && !data.stale ? 'No reading yet. Invasion plans need GalNet Bridge 1.09.'
-      : invasions?.hint() ?? 'Restart the GalNet server to load invasions.'
+    trade: ['trade', 'empire'].includes(state.layer) ? risk?.hint() ?? 'Restart the GalNet News server to load trade risk.' : '',
+    plans: secret ? 'Intelligence reports are hidden.' : !Object.keys(data.scores ?? {}).length && !data.stale ? 'No reading yet. Invasion plans need GalNet News 1.09.'
+      : invasions?.hint() ?? 'Restart the GalNet News server to load invasions.'
   }[state.layer === 'empire' ? 'trade' : state.layer]
   return paged ? data === demo ? 'This page needs a live game.' : pages?.hint() ?? '' : hint
 }
@@ -1071,7 +1075,7 @@ function drawFooting() {
   const id = chosen(), view = footing(data.war, id)
   const goals = intentions(id)
   if (!changed('footing', [id, view, goals, state.hours, view.since > data.time - state.hours * 3600, data.war === undefined])) return
-  const note = data.war === undefined ? 'Restart the GalNet server to load the war record.'
+  const note = data.war === undefined ? 'Restart the GalNet News server to load the war record.'
     : id ? footingSummary(view, state.hours, data.time)
     : view.rows.length ? 'Select a faction to see every front it is fighting on.' : 'No confirmed losses between factions in ' + span(state.hours) + '.'
   const rows = view.rows.slice(0, goals.length ? 3 : 4), more = view.rows.length - rows.length
@@ -1343,7 +1347,7 @@ try {
 try {
   buildMap(await import('./galaxy.mjs'))
 } catch {
-  $('map').append(el('p', 'notice', 'Restart the GalNet server to load the galaxy map.'))
+  $('map').append(el('p', 'notice', 'Restart the GalNet News server to load the galaxy map.'))
 }
 // Keep real links for bookmarks and modified clicks. Ordinary clicks switch
 // views without leaving this document, including when it started at /map.
@@ -1363,7 +1367,7 @@ async function route(initial = false) {
       newsView.hidden = true
       mapView.hidden = false
       $('openMap').removeAttribute('title')
-      document.title = 'GalNet map'
+      document.title = 'GalNet News · Galaxy map'
       map.showMap(resume ? null : sector, state.hours)
       if (!initial) mapRoot.getElementById('backNews').focus({preventScroll: true})
       return
@@ -1378,7 +1382,7 @@ async function route(initial = false) {
   if (returning) lastMapPath = fullMap.hideMap()
   mapView.hidden = true
   newsView.hidden = false
-  document.title = 'GalNet · Galaxy News & Diplomatic Broadcast'
+  document.title = 'GalNet News · X4: Foundations'
   if (/^[a-z_]{1,40}$/.test(faction ?? '')) {
     history.replaceState(null, '', '/')
     Object.assign(state, {profile: null, directory: false, trail: []})

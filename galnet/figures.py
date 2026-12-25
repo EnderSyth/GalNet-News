@@ -1,4 +1,4 @@
-"""GalNet display precision. The newsroom always ranks and totals exact integers."""
+"""GalNet News display precision. The newsroom always ranks and totals exact integers."""
 import re
 
 
@@ -31,7 +31,7 @@ def money(value, compact=False):
     return f"{amount:,} Cr"
 
 
-# Match only known values in the earlier GalNet templates. Keep identifiers,
+# Match only known values in the earlier GalNet News templates. Keep identifiers,
 # game-authored copy, times and dates intact. Never round an old estimate twice.
 _CREDIT = re.compile(r"(?<![\d.,])\d[\d,]*(?:\.\d+)?(?: million)? Cr\b")
 _STOCK = re.compile(r"(?<![\w#.,-])\d[\d,]*(?= units in stock| units of | reserved for delivery| units still requires | requires | more,)")

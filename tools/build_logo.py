@@ -53,16 +53,16 @@ def word(text, x, y, width, height, gap, fill):
             f'{"".join(paths)}</g>')
 
 
-def svg(size, body, label="GalNet"):
+def svg(size, body, label="GalNet News"):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size[0]} {size[1]}" '
             f'role="img" aria-label="{label}">{body}</svg>\n')
 
 
-def lockup(color, section="News"):
+def lockup(color):
     name = word("GALNET", 96, 11, 222, 33, 4, color["ink"])
-    subtitle = word(section.upper(), 153.5, 52.75, 107, 15, 19 if section == "News" else 34, color["orbit"])
+    subtitle = word("NEWS", 153.5, 52.75, 107, 15, 19, color["orbit"])
     rules = f'<path fill="{color["orbit"]}" d="M96 59h47v2.5H96zM271 59h47v2.5h-47z"/>'
-    return svg((322, 80), mark(color) + name + rules + subtitle, f"GalNet {section}")
+    return svg((322, 80), mark(color) + name + rules + subtitle)
 
 
 def tile(pixels):
@@ -94,7 +94,7 @@ def main():
              OUT / "galnet-news.svg": lockup(DARK), OUT / "galnet-news-light.svg": lockup(LIGHT),
              OUT / "galnet-app.svg": tile(256),
              ROOT / "galnet/galnet-news.svg": lockup(DARK),
-             ROOT / "galnet/galnet-map.svg": lockup(DARK, "Map"),
+             ROOT / "galnet/galnet-map.svg": lockup(DARK),
              ROOT / "galnet/favicon.svg": svg((84, 84), f"<style>{adaptive}</style>{icon}")}
     for path, text in files.items():
         path.write_text(text, encoding="utf-8", newline="\n")

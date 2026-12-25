@@ -1,16 +1,16 @@
 X4Native for X4: Foundations 9.00, build 634655
 
 X4Native is made by eg3r: https://github.com/eg3r/X4Native
-It loads mods written in C++ into the game. GalNet needs it.
+It loads mods written in C++ into the game. GalNet News needs it.
 
 This is an unofficial build of the unchanged source code at commit
 @COMMIT@.
 The June 2026 X4Native release targets build 611726 and may be incompatible with 634655.
-We tested GalNet with X4Native built for 634655. This package also links the Microsoft C++
+We tested GalNet News with X4Native built for 634655. This package also links the Microsoft C++
 runtime into the DLLs so they do not depend on the version installed on your PC.
 
 If eg3r offers a release for your game build, use that one instead. Report problems with this
-copy to the GalNet project, not to eg3r.
+copy to the GalNet News project, not to eg3r.
 
 X4Native, MinHook and JSON for Modern C++ are open source. Their licences are in the
 "licenses" folder.

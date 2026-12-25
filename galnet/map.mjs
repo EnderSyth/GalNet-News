@@ -1,5 +1,5 @@
 // The full map: every sector with its gates and highways, and whatever the player's own map shows inside.
-// Layout comes from the game files, live objects from the GalNet bridge and news from the newsroom.
+// Layout comes from the game files, live objects from the GalNet News bridge and news from the newsroom.
 import {fullName, shortName, plain, clock, kind, storyColor, sectorsOf, withoutIntel, span} from './feed.mjs'
 import {openAtlas, fit, perKm, place, sectorAt, distance, discovered, isShip, describe, deployed, fleets, strength, search, territories,
   track, along, panKeys, zoomAt, scaleBar, SIZES, YOURS, currentSurvey, detailSector, mapIndex, territoryColor, contactColor} from './atlas.mjs'
@@ -617,7 +617,7 @@ function sectorDetail(s) {
   if (!visible(s.id)) return [el('h2', '', 'Undiscovered sector'), el('p', 'quiet', 'Your own map does not show this sector yet.')]
   const id = ownerOf(s), you = here(), away = you && distance(atlas, you.sector, s.id, seen.routes)
   const acts = el('div', 'acts')
-  const link = el('a', '', 'Read its reports in GalNet')
+  const link = el('a', '', 'Read its reports in GalNet News')
   link.href = '/#sector=' + encodeURIComponent(s.name)
   const zoom = el('button', '', 'Zoom here')
   zoom.onclick = () => fly(sectorView(s))
@@ -645,7 +645,7 @@ function sectorDetail(s) {
     const node = el('a', 'row story', el('b', '', n.title), el('small', '', clock(n.time)), el('small', 'under', kind(n)))
     node.style.setProperty('--story', storyColor(n))
     node.href = link.href + (n.id == null ? '' : '&story=' + n.id)
-    node.title = 'Read this report in GalNet'
+    node.title = 'Read this report in GalNet News'
     return node
   }))
   return parts
@@ -747,7 +747,7 @@ function pick(next, move = false) {
   following = false
   $('search').value = ''
   const sector = next && atlas.byId.get(next.sector ?? object(next.object)?.sector)
-  // Keep the address on the sector, so that a reload or a link from GalNet lands in the same place.
+  // Keep the address on the sector, so that a reload or a link from GalNet News lands in the same place.
   history.replaceState(null, '', mapPath())
   if (move && sector) {
     if (next.sector) fly(sectorView(sector))
@@ -1160,6 +1160,6 @@ export async function showMap(sector, hours = 2) {
     if (turn !== activation) return
     console.error(error)
     $('notice').hidden = false
-    $('notice').textContent = 'The map could not load. Return to GalNet and try again.'
+    $('notice').textContent = 'The map could not load. Return to GalNet News and try again.'
   }
 }

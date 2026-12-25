@@ -89,7 +89,7 @@ class LauncherTests(unittest.TestCase):
         for _ in range(100):
             try:
                 with urllib.request.urlopen(self.url + "/map", timeout=1) as response:
-                    self.assertIn(b"<title>GalNet map</title>", response.read())
+                    self.assertIn("<title>GalNet News · Galaxy map</title>".encode(), response.read())
                     return
             except OSError:
                 time.sleep(.1)
@@ -115,10 +115,10 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(_winapi.WaitForSingleObject(handle, 0), _winapi.WAIT_TIMEOUT)
         self.stopped(handle)
         log = (self.data / "companion.log").read_text(encoding="utf-8")
-        self.assertEqual(log.count("GalNet listening"), 1)
-        self.assertIn(f"GalNet listening on http://localhost:{self.env['GALNET_PORT']}/", log)
+        self.assertEqual(log.count("GalNet News listening"), 1)
+        self.assertIn(f"GalNet News listening on http://localhost:{self.env['GALNET_PORT']}/", log)
         self.assertIn(f"PID {pid}", log)
-        self.assertIn("GalNet stopped", log)
+        self.assertIn("GalNet News stopped", log)
         self.assertNotIn("Debug logging on", log)
         self.assertFalse((self.folder / "_internal/data").exists())
         with closing(sqlite3.connect(self.data / "galnet.sqlite3")) as db:

@@ -214,7 +214,7 @@ class OutlookTests(unittest.TestCase):
         self.attempt(3700, end=(END, "claimed"))
         story, = self.news()
         self.assertEqual(story["title"], "Argon gains a foothold in Reef on 3rd attempt")
-        self.assertIn("GalNet recorded two earlier assaults there since 00:01, and all of them ended in withdrawal.", story["body"])
+        self.assertIn("GalNet News recorded two earlier assaults there since 00:01, and all of them ended in withdrawal.", story["body"])
 
     def takeover(self, *starts, at=4400):
         watch = dict(incidents=[], controlEvents=True)
@@ -277,7 +277,7 @@ class OutlookTests(unittest.TestCase):
     def test_a_hostile_fleet_always_does_and_its_record_is_told(self):
         story, = self.warned_after(3, -1)
         self.assertEqual(story["title"], "Argon fleet ready to strike Reef")
-        self.assertIn("GalNet has recorded three assaults there today. The latest ones all ended in withdrawal without a fight.", story["body"])
+        self.assertIn("GalNet News has recorded three assaults there today. The latest ones all ended in withdrawal without a fight.", story["body"])
 
     def test_reports_older_than_the_log_use_their_own_figures(self):
         self.begin()

@@ -1,4 +1,4 @@
-// Everything GalNet knows about one faction, with a plain note wherever it knows nothing.
+// Everything GalNet News knows about one faction, with a plain note wherever it knows nothing.
 import {amount, blocs, clock, color, compact, fullName, plain, relations, span, withoutIntel} from './feed.mjs'
 import {change, combatLosses, count, measures, replacement, rough, ships, sizes, standing, title, warKey} from './pages.mjs'
 import {chart, points, known, spark} from './trend.mjs'
@@ -116,11 +116,11 @@ export function profile(id, s, data, tools) {
     major && short?.stations ? more('Show its shortages by sector', 'economies') : null))
 
   const bonds = ties(id, data.factions, data.scores)
-  const toward = id === 'player' ? '' : s.standings == null ? 'Unknown until GalNet reads a save' : FOES[s.foes[id]] ?? 'Not hostile to you'
+  const toward = id === 'player' ? '' : s.standings == null ? 'Unknown until GalNet News reads a save' : FOES[s.foes[id]] ?? 'Not hostile to you'
   rows.push(section('relations', 'Relations', s.standings == null ? '' : toward, list(
     ...(id === 'player' ? [] : [line('Toward you', toward + (s.standings == null ? '' : ' · save from ' + clock(s.standings)))]),
     ...(bonds ?? []).map(([state, names]) => line(relations[state], names.join(', '))),
-    bonds ? [] : line('With others', 'Not available. GalNet reads relations between ' + data.factions.length + ' major factions only.'))))
+    bonds ? [] : line('With others', 'Not available. GalNet News reads relations between ' + data.factions.length + ' major factions only.'))))
 
   const news = data.profile === id ? secret ? withoutIntel((data.profileReports ?? []).filter(i => i.tag !== 'Contest')) : data.profileReports ?? [] : null
   rows.push(section('news', 'Latest news', news?.length ? '' : news ? 'None in ' + span(data.hours) : 'Loading…', ...(news ?? []).slice(0, 8).map(item => {

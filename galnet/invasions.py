@@ -500,11 +500,11 @@ def repeated(story, beats, clock, names):
     lead, *rest = re.split(r"(?<=\.) ", story["body"])
     if facts["phase"] == ATTACKING:
         story["title"] = f"{who} {_verb(faction, 'orders', 'order')} {nth} assault on {sector}"
-        text = f"It is the {nth} attack order GalNet has recorded there in {span}."
+        text = f"It is the {nth} attack order GalNet News has recorded there in {span}."
         rest = []  # Reaching the required strength is why every attempt begins.
     else:
         story["title"] = f"{battle.adjective(faction, names)} forces pull back from {sector} for the {nth} time" if failed else story["title"]
-        text = f"It was the {nth} attack GalNet has recorded there in {span}."
+        text = f"It was the {nth} attack GalNet News has recorded there in {span}."
     if failed:
         lengths = [a["end"] - a["start"] for a in earlier if a["timed"]]
         each = ""
@@ -741,7 +741,7 @@ def warnings(db, run, clock, owners, assets, names):
         elif modes is not None:
             body += f" {battle.adjective(faction, names)} warships do not currently attack its ships on sight."
         if earlier:
-            body += f" GalNet has recorded {battle.number(earlier)} assaults there today. The latest ones all ended in withdrawal without a fight."
+            body += f" GalNet News has recorded {battle.number(earlier)} assaults there today. The latest ones all ended in withdrawal without a fight."
         yield None, dict(
             tag="Intel", location=sector, time=survey["finished"], title=f"{battle.adjective(faction, names)} fleet ready to strike {sector}",
             body=body, channels=[f for f in dict.fromkeys((faction, holder)) if f in names],

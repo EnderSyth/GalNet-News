@@ -1,10 +1,10 @@
-# GalNet
+# GalNet News player guide
 
-This guide explains what the pages show and how GalNet works. To install it, see the [main README](../README.md).
+This guide explains what the pages show and how GalNet News works. The [main README](../README.md) includes [screenshots](../README.md#screenshots) and installation instructions.
 
-GalNet starts with X4. Open [GalNet](http://localhost:8474/) in your browser. See [Companion startup](#companion-startup) for storage and manual startup.
+GalNet News starts with X4. Open [GalNet News](http://localhost:8474/) in your browser. See [Companion startup](#companion-startup) for storage and manual startup.
 
-For development, run `python galnet/server.py` from the repository root on Windows with Python 3.11 or newer. Open [GalNet](http://localhost:8474/) on a second display on the same PC. Stop a foreground server with Ctrl+C. The app uses the Python standard library and runs locally.
+For development, run `python galnet/server.py` from the repository root on Windows with Python 3.11 or newer. Open [GalNet News](http://localhost:8474/) on a second display on the same PC. Stop a foreground server with Ctrl+C. The app uses the Python standard library and runs locally.
 
 - **Demo** shows fictional bulletins and missions if there is no saved or live snapshot. Demo content stays out of SQLite and AI requests.
 - **Live** shows the ship, sector, active mission, offer count, territory totals and diplomacy matrix. The bridge reports faction sector counts and ownership changes. Named locations and operations can also appear in public X4 news. Individual mission offer descriptions are a demo feature.
@@ -12,7 +12,7 @@ For development, run `python galnet/server.py` from the repository root on Windo
 
 The default **Front page** shows up to six stories from the last two hours of game time. Change the range to one, two, four or eight hours. The newsroom applies the faction and time filters to the retained stories before picking headlines. **On the wire** at the bottom steps through recent reports that missed the front page.
 
-GalNet writes its own reports in third person. Bridge 1.13 reads the optional organization name from X4’s Empire screen with `GetPlayerFactionName(true)`. If the name is blank or the bridge lacks this field, reports refer to an independent operator. The pilot’s personal name is never used as a substitute. Renaming the organization affects new reports and subsequent updates. Imported game bulletins and mission text retain their original wording.
+GalNet News writes its own reports in third person. Bridge 1.13 reads the optional organization name from X4’s Empire screen with `GetPlayerFactionName(true)`. If the name is blank or the bridge lacks this field, reports refer to an independent operator. The pilot’s personal name is never used as a substitute. Renaming the organization affects new reports and subsequent updates. Imported game bulletins and mission text retain their original wording.
 
 | View | Selection |
 | --- | --- |
@@ -27,7 +27,7 @@ On a faction channel, **Front page**, **Major** and **On the wire** give priorit
 The line beside each headline matches the color of its story type. Hexagons and the channel bar use faction colors. White marks the selected headline, green marks the player and amber marks the active mission.
 
 - **Faction bar:** each faction's width follows its sector count. Select one to filter the news, map and relations. **Factions** beside it lists every faction, including those without sectors. Search by name or by the three-letter code in station names, then select one to open its profile.
-- **Lead story:** select any headline to read it in place and find it on the map. Solid hexagons count destroyed ships and stations. Outlined hexagons count other distinct targets hit. Both use the owner's faction color. Fights with more than 40 targets get one bar per faction instead: the solid part is destroyed, the outlined part was hit and survived. GalNet reconstructs older charts when recorded events match the report totals. Gray marks indicate missing attribution.
+- **Lead story:** select any headline to read it in place and find it on the map. Solid hexagons count destroyed ships and stations. Outlined hexagons count other distinct targets hit. Both use the owner's faction color. Fights with more than 40 targets get one bar per faction instead: the solid part is destroyed, the outlined part was hit and survived. GalNet News reconstructs older charts when recorded events match the report totals. Gray marks indicate missing attribution.
 - **Galaxy map:** select a sector to list every report that covers it in the chosen time range. A dot marks a sector with reports. A sector with none shows the closest reports. Select it again or remove its filter to return. Hover over a sector for its owner, plans against it and the number of reports. The map names the sectors that matter most on the open page. **Legend** explains the colors and marks.
 - **Tabs:** **Reports**, **Combat** and **Trade** each open a row of pages. The time range on the right applies to all of them. The faction and sector that narrow a page appear as filters above it. Select one to remove it, or **Clear all**. After you follow a link to another page, a link such as **Back to Strength** returns to where you were, with the same filters and scroll position. See [Combat, Trade and faction profiles](#combat-trade-and-faction-profiles).
 - **Map colors** follow the open page. Loss circles use the selected value or count and the color of the faction with the highest loss on that measure. Trade risk circles follow the panel's ranking, in the color of the main attacker. Invasions marks the target in the invading faction’s color. A solid outline means attacking, a dotted one withdrawing and a dashed one preparing. Preparations appear once they have ships in position or enough assigned. Select a faction to see all of its plans. The bridge supplies no fleet routes. All follow the selected time range except Invasions.
@@ -45,7 +45,7 @@ The line beside each headline matches the color of its story type. Hexagons and 
 
 Drag the line between two sections to resize them: the news column, the lead story and the list below it, the map and the section under it, your situation, the report lists in the side panels, and the details beside the full map. Each line has a short grip in its middle. Double-click a line to return to the automatic size. With the keyboard, tab to a line, move it with the arrow keys and reset it with Enter. The browser remembers the sizes, and keeps separate ones for a wide window, a narrow window and a phone on its side.
 
-GalNet rearranges itself when space runs out:
+GalNet News rearranges itself when space runs out:
 
 - **Wide windows** always fit the page to the window. Each section scrolls on its own.
 - **900 pixels or narrower:** one column. The first screen holds the tabs, the story and the list. Tall windows also fit the map.
@@ -54,17 +54,17 @@ GalNet rearranges itself when space runs out:
 
 ### Phones and tablets
 
-Other devices cannot reach GalNet by default. To allow it:
+Other devices cannot reach GalNet News by default. To allow it:
 
-1. Turn on **Phone and tablet access** for GalNet Bridge under **Settings > Extensions**, then restart X4. For a standalone server, add `--lan`.
+1. Turn on **Phone and tablet access** for GalNet News under **Settings > Extensions**, then restart X4. For a standalone server, add `--lan`.
 2. Windows may ask whether `GalNet.exe` can use your network. The question can open behind the game. Allow private networks. If you turned it down before, change it under **Allow an app through Windows Firewall**.
-3. Connect the phone to the same network as the PC and open the address that GalNet shows under your situation, such as `http://192.168.1.20:8474`. A PC can have several addresses. Those of WSL, Hyper-V or a VPN do not work from a phone.
+3. Connect the phone to the same network as the PC and open the address that GalNet News shows under your situation, such as `http://192.168.1.20:8474`. A PC can have several addresses. Those of WSL, Hyper-V or a VPN do not work from a phone.
 
-Anyone on that network can then read your GalNet pages, so leave it off on networks you share with strangers. The pages have no controls and cannot change the game. GalNet refuses requests from internet addresses and from websites that point their own name at your PC.
+Anyone on that network can then read your GalNet News pages, so leave it off on networks you share with strangers. The pages have no controls and cannot change the game. GalNet News refuses requests from internet addresses and from websites that point their own name at your PC.
 
 ### Full map
 
-Select **Open full map** below the map to switch views in the same tab. The first visit opens the sector in focus. Use **GalNet** in the map toolbar to return to the previous news view and filters, or **Read its reports in GalNet** to see reports for the selected sector. A headline in the side column opens that story in GalNet, with the sector as a filter. Reopening the map from the same context preserves its position and zoom. Only the active view polls for updates.
+Select **Open full map** below the map to switch views in the same tab. The first visit opens the sector in focus. Use **GalNet News** in the map toolbar to return to the previous news view and filters, or **Read its reports in GalNet News** to see reports for the selected sector. A headline in the side column opens that story in GalNet News, with the sector as a filter. Reopening the map from the same context preserves its position and zoom. Only the active view polls for updates.
 
 The [/map](http://localhost:8474/map) bookmark, browser Back and Forward, and opening links in a separate tab with Ctrl+click still work.
 
@@ -75,15 +75,15 @@ The [/map](http://localhost:8474/map) bookmark, browser Back and Forward, and op
 
 The map uses X4's own icons, with the same meaning as in the in-game map legend. Ships turn with their heading. White brackets identify the selection. **Legend** in the toolbar lists the marks for the layers in use.
 
-[icons.py](icons.py) reads the artwork from the X4 installation containing the packaged companion or the game folder in `config.json` for development when the map first opens and keeps it in memory. It belongs to Egosoft, so do not commit it or ship it with GalNet. If the game folder cannot be read, or the server is older than this feature, the map draws simpler shapes.
+[icons.py](icons.py) reads the artwork from the X4 installation containing the packaged companion or the game folder in `config.json` for development when the map first opens and keeps it in memory. It belongs to Egosoft, so do not commit it or ship it with GalNet News. If the game folder cannot be read, or the server is older than this feature, the map draws simpler shapes.
 
 [icons.mjs](icons.mjs) picks the icon. The bridge sends the one the game assigns, plus the product group of a factory and whether a station is a faction headquarters. Without that, the map looks up English ship, factory and station names in [iconnames.json](iconnames.json), then falls back to the size and role of a ship or the type of a station. A factory without a known product shows the general factory icon.
 
-Sector borders use X4's default faction colors. Contacts use blue for neutral or friendly objects, pink for enemies, red for hostiles, green for your property and pale green for the ship you are aboard. **Faction colors** switches other contacts to owner colors. **Reports** and **Invasions** are optional overlays. The button at the top left of the canvas hides or restores the side panel. The fine hex grid is decorative. GalNet has sector and object visibility but no cell-by-cell exploration data.
+Sector borders use X4's default faction colors. Contacts use blue for neutral or friendly objects, pink for enemies, red for hostiles, green for your property and pale green for the ship you are aboard. **Faction colors** switches other contacts to owner colors. **Reports** and **Invasions** are optional overlays. The button at the top left of the canvas hides or restores the side panel. The fine hex grid is decorative. GalNet News has sector and object visibility but no cell-by-cell exploration data.
 
-The pilot-seat ID takes priority. As a passenger, you can still see **You are aboard** when GalNet reports the same sector and exactly one ship within 2 km of your position matches the reported name. The distance allows for movement between readings. Missing or incomplete ship surveys, ambiguous matches and nearby stations with the same name leave the player dot in place. The map checks each update independently.
+The pilot-seat ID takes priority. As a passenger, you can still see **You are aboard** when GalNet News reports the same sector and exactly one ship within 2 km of your position matches the reported name. The distance allows for movement between readings. Missing or incomplete ship surveys, ambiguous matches and nearby stations with the same name leave the player dot in place. The map checks each update independently.
 
-Live objects need GalNet Bridge 1.13. Its script [galnet_map.xml](../mods/galnet_bridge/md/galnet_map.xml) surveys them. X4 filters contacts through `isinliveview`, including contacts seen by subordinates. The script rechecks visibility before sending each contact. Your ships are listed separately so docked ships stay searchable. Ownership, plans, reports and the fallback player sector come from the existing news feed. The census contains aggregate counts and cannot supply individual coordinates.
+Live objects need GalNet News 1.13. Its script [galnet_map.xml](../mods/galnet_bridge/md/galnet_map.xml) surveys them. X4 filters contacts through `isinliveview`, including contacts seen by subordinates. The script rechecks visibility before sending each contact. Your ships are listed separately so docked ships stay searchable. Ownership, plans, reports and the fallback player sector come from the existing news feed. The census contains aggregate counts and cannot supply individual coordinates.
 
 **Undiscovered** explicitly reveals the static atlas, even without live data. Otherwise, missing readings hide unconfirmed sectors and gate links. Distances use discovered connections even with this preview on. Both ends of a gate must be known. Superhighways use their direction and the discovery of both sectors. Each sector has its own scale. The main window's **Hide intelligence** preference also controls map plans, stories and counts.
 
@@ -120,10 +120,10 @@ The figures have limits:
 - Lines show how combat ships and shortages changed during the selected time range. They start at zero. The small ones have no shared scale, so compare the numbers beside them. In a profile, point at the line or use the arrow keys to read a value. A gap means that a reading is missing, for example after a reload.
 - The line for combat ships uses only surveys that counted docked ships in every sector. It needs two hours of them, so it does not appear for the one-hour range or with an older bridge. The line for shortages covers all stations that a faction operates and starts when this version of the companion first runs.
 - On Economies the faction filter applies to each station's operator, including stations in another faction's territory. The list, map and sector totals follow the same filter.
-- Opportunities use average prices and the quantities that stations are missing. GalNet does not read buy offers, so check the real price first. Stations of factions that attack you on sight are left out, as far as the last save shows your standings.
+- Opportunities use average prices and the quantities that stations are missing. GalNet News does not read buy offers, so check the real price first. Stations of factions that attack you on sight are left out, as far as the last save shows your standings.
 - Search Opportunities by ware, or open **Filters** to narrow it by operator, sector, value, amount and risk. The number in brackets shows how many shortages each choice would leave. **No riskier than average** keeps places without a rating.
 - On Opportunities, a **?** in a circle marks a sector with too few losses on record for a risk rating. It does not mean that the sector is safe.
-- GalNet does not read what stations produce or use.
+- GalNet News does not read what stations produce or use.
 
 **Hide intelligence** also covers these pages. It replaces fleet sizes with rough figures and hides their lines, fleet positions, production, replacements and planned invasions. Economies ranks by shortages while intelligence is hidden and restores your chosen ranking when you show it again.
 
@@ -198,9 +198,9 @@ After-action reports use the same launch and loss history as Record, including v
 
 ## How the newsroom works
 
-Keep the companion running to record changes even when the browser is closed. The dashboard checks telemetry every two seconds. Incident reporting runs at the end of each game minute. The bridge cannot reconstruct missed changes. GalNet can fill in public reports that predate its first observation from the loaded save.
+Keep the companion running to record changes even when the browser is closed. The dashboard checks telemetry every two seconds. Incident reporting runs at the end of each game minute. The bridge cannot reconstruct missed changes. GalNet News can fill in public reports that predate its first observation from the loaded save.
 
-GalNet waits for the game clock to advance before opening a session with a territory survey. This keeps partial counts from the loading screen out of the news. Direct sector transfers publish at the next minute boundary. The default publication interval for diplomacy and legacy count changes is five game minutes. A pending diplomatic edition may close early alongside a transfer. Pause stops the clock. Use `python galnet/server.py --window 900` for fifteen-minute intervals. A pending window keeps its original deadline across a restart.
+GalNet News waits for the game clock to advance before opening a session with a territory survey. This keeps partial counts from the loading screen out of the news. Direct sector transfers publish at the next minute boundary. The default publication interval for diplomacy and legacy count changes is five game minutes. A pending diplomatic edition may close early alongside a transfer. Pause stops the clock. Use `python galnet/server.py --window 900` for fifteen-minute intervals. A pending window keeps its original deadline across a restart.
 
 Each change enters SQLite before the newsroom writes an article. The newsroom combines repeated changes, suppresses reversals and reports matching two-way diplomatic changes once. Ship, location, offer count and active mission ID changes stay in the local record. Quiet windows produce no filler.
 
@@ -210,9 +210,9 @@ When X4 finishes generating the universe, the bridge queues all sectors separate
 
 The companion merges these readings into SQLite's `sector_owners` for the current run. It ignores unchanged survey readings, keeps unclaimed sectors as `ownerless`, and exposes the result as `owners` on the web page. Survey readings consume no incident sequence numbers and generate no takeover stories. With Bridge 1.07 the companion still learns owners from combat, shortages and transfers.
 
-Bridge 1.03 listens for X4's galaxy-wide sector ownership event. GalNet groups transfers by sector macro and reports the previous and current owners in one story on both monitored faction channels. A sector that loses its owner is reported as unclaimed or contested. A faction can also control a sector while another contests it. Equal-count swaps still generate reports. The opening survey establishes counts without claiming any takeovers.
+Bridge 1.03 listens for X4's galaxy-wide sector ownership event. GalNet News groups transfers by sector macro and reports the previous and current owners in one story on both monitored faction channels. A sector that loses its owner is reported as unclaimed or contested. A faction can also control a sector while another contests it. Equal-count swaps still generate reports. The opening survey establishes counts without claiming any takeovers.
 
-Older bridges provide only totals. Those reports flag missing ownership details. GalNet never identifies a new owner from matching changes in counts or from the faction that destroyed a defence station.
+Older bridges provide only totals. Those reports flag missing ownership details. GalNet News never identifies a new owner from matching changes in counts or from the faction that destroyed a defence station.
 
 ### Live combat and supply reports
 
@@ -223,7 +223,7 @@ The Mission Director feed works with autosaves disabled and `--no-history`. Each
 | Losses | At least 5,000,000 Cr of confirmed destruction, a station or capital ship lost, 20 ships lost, or five confirmed enemy ships destroyed by the player's forces. |
 | Battle | Weapon hits between different owners on at least five distinct targets within two minutes. A qualifying loss report covers the same engagement. The value of targets hit measures exposure only and does not raise its importance. |
 | Trade warning | At least three trading or mining ships lost within an hour, whatever their value. Losses of raiding factions such as the Xenon do not count. One article follows the sector. |
-| War report | One faction lost at least 40,000,000 Cr and five ships to another within two hours, at least three times what it destroyed, in more than one sector. GalNet can start one new report every five minutes. Further confirmed losses update the same faction pair’s report at the next completed minute, even when the balance reverses. |
+| War report | One faction lost at least 40,000,000 Cr and five ships to another within two hours, at least three times what it destroyed, in more than one sector. GalNet News can start one new report every five minutes. Further confirmed losses update the same faction pair’s report at the next completed minute, even when the balance reverses. |
 | Shortage | An uncovered gap worth at least 1,000,000 Cr across two stations or at one station observed at least a minute apart. A new or spreading gap makes the news from 2,000,000 Cr in one sector or 5,000,000 Cr across several, or at any size if it affects you. The Trade pages show the smaller ones too. Regional changes and recoveries are evaluated separately. |
 
 An engagement starts with an observed hit or loss. Ordinary reports wait for **five game minutes of quiet** or **30 game minutes of continued activity**. A station, a confirmed L or XL ship, an individual loss worth at least 20M Cr or another 50M Cr in cumulative losses triggers an early report at the next game minute. In a named sector, **20 ships lost** or **five enemy ships destroyed by your forces** also trigger a major report, even without prices. Further alerts require another 20 ships, another five player kills or a separate escalation. Hits alone never count as kills.
@@ -238,7 +238,7 @@ Large battles are told from the fleet surveys as well ([saga.py](saga.py)). A ba
 
 A war report compares both sides across the two game hours ending at the latest update. It leads with the most telling loss or balance and lists losses by sector under **Figures and evidence**. Its chart and combined value count each confirmed loss once, using the two factions named in the destruction record. Open the battle reports below the chart for local details. A dispatch folds into the report only when its losses match the ledger. Fights involving other factions stay separate. The broader War footing panel also includes other opponents.
 
-The war record keeps confirmed losses for 24 game hours. GalNet saves the ledger with the save fingerprint, including an empty ledger. Losses without an identified attacker appear on the map but not in a war footing.
+The war record keeps confirmed losses for 24 game hours. GalNet News saves the ledger with the save fingerprint, including an empty ledger. Losses without an identified attacker appear on the map but not in a war footing.
 
 ### Plans, relations and activity
 
@@ -268,7 +268,7 @@ Ship roles, sizes and types, what each ware is used for and which sectors are ad
 
 1.06 aggregates one current reading per station and ware across five game minutes. Bridge 1.07 groups sectors by their true owner and treats unclaimed sectors separately. With 1.04 data, the fallback groups operators, including Pioneers with Terran and Ministry with Teladi operations. Reports name the actual station operators. The fallback does not establish sector control.
 
-During the first three minutes after detection, new observations refine the starting estimate. Comparisons wait five minutes after a baseline. Spreading requires more sectors and stations and at least 15% greater uncovered value. Worsening requires at least 25% and 5M Cr growth. A major regional crisis requires at least four affected stations across three sectors, 50M Cr uncovered and at least 75% of target inventory still missing. GalNet selects one economic story per minute at most. New deficits have a five-minute cooldown. Updates within 30 minutes reuse the article. A recovery requires explicit evidence at every affected site. Stale or missing observations alone cannot establish recovery.
+During the first three minutes after detection, new observations refine the starting estimate. Comparisons wait five minutes after a baseline. Spreading requires more sectors and stations and at least 15% greater uncovered value. Worsening requires at least 25% and 5M Cr growth. A major regional crisis requires at least four affected stations across three sectors, 50M Cr uncovered and at least 75% of target inventory still missing. GalNet News selects one economic story per minute at most. New deficits have a five-minute cooldown. Updates within 30 minutes reuse the article. A recovery requires explicit evidence at every affected site. Stale or missing observations alone cannot establish recovery.
 
 Bridge 1.07 sends a final stock check with `flagged=false` after X4 clears a shortage warning. Increases in stock or orders that cover the gap can also resolve a shortage. The bridge adds `stationName`, `sectorOwner` and the ship size class `shipClass` where applicable. The companion remains compatible with older bridges.
 
@@ -278,7 +278,7 @@ The SQLite `events.after_value` JSON for `kind='shortage'` includes `target`, `c
 
 Bridges 1.02 and 1.03 report sector names even for undiscovered sectors and value shortfalls before incoming deliveries. Older records have no delivery breakdown. Bridge 1.01 supplies no prices, so an unpriced shortage needs four stations. Its ambiguous “Unknown Sector” readings cannot establish a local battle or shortage. Confirmed losses there are grouped separately and require a single qualifying asset.
 
-X4 supplies the object's current value including units and upgrades. GalNet divides it by `1Cr` and uses whole credits. It prefers the last positive value observed during an attack within five minutes for the same object code, type and owner, then falls back to the value at destruction. This estimates destroyed assets. Actual rebuild costs may differ. Unpriced assets contribute no credits and are identified in the report. The ship and player thresholds apply independently of price. To change the credit minimum, start the companion with e.g. `python galnet/server.py --loss-credits 10000000`.
+X4 supplies the object's current value including units and upgrades. GalNet News divides it by `1Cr` and uses whole credits. It prefers the last positive value observed during an attack within five minutes for the same object code, type and owner, then falls back to the value at destruction. This estimates destroyed assets. Actual rebuild costs may differ. Unpriced assets contribute no credits and are identified in the report. The ship and player thresholds apply independently of price. To change the credit minimum, start the companion with e.g. `python galnet/server.py --loss-credits 10000000`.
 
 Each 100 ms survey step discovers ships and stations in one sector or checks up to two stations. The script reads production, workforce and building insufficiencies plus production shortages below 10% of target stock. It forwards one attack per target per survey pass and tracks destruction separately. Both name the true owner of each ship, even under cover. It excludes drones, deployables, despawns, scrapping and losses triggered by a destroyed parent. Collisions and self-destruction can count toward asset losses. A hit alone never counts as a loss. Sector grouping can combine separate skirmishes in the same area.
 
@@ -286,19 +286,19 @@ Coverage builds over the first scan. Short-lived objects may disappear before di
 
 ### Saved editions and public news
 
-The companion finds the save behind each session by its game time. It looks for the file saved just before the first frame, using the session times in the logs of X4Native and the bridge. No launch options are needed. With `-debug all -logfile debuglog.txt`, X4 also names the loaded file, and GalNet uses that first. If GalNet joins more than two minutes after the loading screen, or the save has been overwritten, it does not guess: the session starts without earlier history. Its own saves count from then on, as they do in a new game. If several X4 profiles exist, GalNet uses the one where the bridge ran last. Pass `--profile PATH` with the folder containing `save` to choose another.
+The companion finds the save behind each session by its game time. It looks for the file saved just before the first frame, using the session times in the logs of X4Native and the bridge. No launch options are needed. With `-debug all -logfile debuglog.txt`, X4 also names the loaded file, and GalNet News uses that first. If GalNet News joins more than two minutes after the loading screen, or the save has been overwritten, it does not guess: the session starts without earlier history. Its own saves count from then on, as they do in a new game. If several X4 profiles exist, GalNet News uses the one where the bridge ran last. Pass `--profile PATH` with the folder containing `save` to choose another.
 
-Keep the companion running while saving. It checks for new saves about every five seconds, and once more when X4 closes or another save loads. A file that cannot be read is tried three times and then skipped. For each completed save it observes in the current campaign, GalNet stores a SHA-256 fingerprint of the file, links to retained articles published by that game time and the text of the reports that can still change. On load, an exact match restores those stories with their original times, filters and shortage cooldowns. It also restores the open needs of stations, with the age of each reading, until the bridge visits those stations again. The same filename or campaign alone cannot restore stories. Events after the save, live incident counters, old opening surveys and shortages without incoming delivery data stay out. A report updated past the save point returns with the text it had when the game was saved. Saves from before this text was kept rebuild their battle reports from the saved fights; other updated reports return with the next event. An unrecognized save starts with a fresh survey and any public X4 news available.
+Keep the companion running while saving. It checks for new saves about every five seconds, and once more when X4 closes or another save loads. A file that cannot be read is tried three times and then skipped. For each completed save it observes in the current campaign, GalNet News stores a SHA-256 fingerprint of the file, links to retained articles published by that game time and the text of the reports that can still change. On load, an exact match restores those stories with their original times, filters and shortage cooldowns. It also restores the open needs of stations, with the age of each reading, until the bridge visits those stations again. The same filename or campaign alone cannot restore stories. Events after the save, live incident counters, old opening surveys and shortages without incoming delivery data stay out. A report updated past the save point returns with the text it had when the game was saved. Saves from before this text was kept rebuild their battle reports from the saved fights; other updated reports return with the next event. An unrecognized save starts with a fresh survey and any public X4 news available.
 
 A background reader opens the matching XML or compressed XML save read-only. It imports only logbook entries categorized as news and messages from Galaxy Network, with their original game times. It skips other mail, tips, mission updates and ordinary trades, and any logbook above 16 MB. Later public reports become available after a save or autosave in the same campaign. Original game reports are labeled in the reader and excluded from AI requests. Use `--no-history` to stop reading saves. Already imported reports remain until they age out.
 
 #### Empty war ledgers after a reload
 
-An empty snapshot records zero losses. If an older save has no snapshot, GalNet uses the recorded cutoff for each parent run when available. A quiet intermediate run still marks a branch point. Saves from before 1.11 may only have inferred boundaries. Already saved incorrect totals cannot always be identified retrospectively.
+An empty snapshot records zero losses. If an older save has no snapshot, GalNet News uses the recorded cutoff for each parent run when available. A quiet intermediate run still marks a branch point. Saves from before 1.11 may only have inferred boundaries. Already saved incorrect totals cannot always be identified retrospectively.
 
-To reproduce with test saves in one campaign, let GalNet observe each save before continuing.
+To reproduce with test saves in one campaign, let GalNet News observe each save before continuing.
 
-1. Write `save_010` with a GalNet article and zero recorded losses.
+1. Write `save_010` with a GalNet News article and zero recorded losses.
 2. Record a loss and quicksave. Record another loss and write `save_009`.
 3. Reload `save_010`. Advance past both loss times without recording any hits, losses or shortages. Overwrite the quicksave and `save_009` on this new timeline.
 4. Reload each replacement save. Both should show zero losses. Record a new loss, restart the companion and verify only that loss remains.
@@ -309,7 +309,7 @@ The companion records these measurements independently of the news panels. With 
 
 * **Fleet census.** The existing sector survey classifies up to 48 ships per pass by true owner, size and primary purpose. It counts operational S/M/L/XL ships and excludes drones, deployables and mass traffic. Each sector has its own sampling time. A moving ship can be counted twice or missed between sectors. Empty sectors count toward survey completeness.
 * **Invasion sectors.** The companion uses a complete local count as soon as it arrives during an assault, even before the galaxy sweep ends. Bridge 1.12 queues a ship-only scan when it first sees an assault. Repeated observations of the same assault do not queue another scan. The queue shares the regular 48-ship work limit and yields to normal work between targets. The scan follows detection by the faction survey, which rests for 30 seconds between rounds.
-* **Timing.** The faction survey can report the new phase before the next game snapshot. GalNet accepts a matching force reading or a dedicated priority count up to five game seconds early. Ordinary ship counts must be at or after the observed launch. Priority scans update Invasions only. Traffic ratings and galaxy totals still use the full census.
+* **Timing.** The faction survey can report the new phase before the next game snapshot. GalNet News accepts a matching force reading or a dedicated priority count up to five game seconds early. Ordinary ship counts must be at or after the observed launch. Priority scans update Invasions only. Traffic ratings and galaxy totals still use the full census.
 * **Production.** Each observed S/M/L/XL shipyard completion records the ship ID, model, size, recipient faction, shipyard faction, sector and value. Count the ship once in `ship_launch`. L/XL launches still use the news queue as well. Ships created outside shipyards are outside coverage.
 * **Invasion forces.** The survey records directly assigned lead ships in `ships`. Escorts can add strength without increasing that count. Cached strength can also include requested ships. Recon contributes to assigned strength. Only performing staging and defence groups contribute to ready strength. The survey also reads desired strength and the minimum launch threshold. Missing scores remain null. Defence groups identify their invader.
 
@@ -372,13 +372,13 @@ This version is for X4 9.00 build 634655. It needs X4Native for the same build a
 ./tools/Deploy-Mod.ps1 galnet_bridge
 ```
 
-GalNet Bridge 1.13 and later include the map. If the older **GalNet Map Bridge** is installed, delete `extensions/galnet_map` from the game folder. With both installed, two copies would write to the same map channel.
+GalNet News 1.13 and later include the map. If the older **GalNet Map Bridge** is installed, delete `extensions/galnet_map` from the game folder. With both installed, two copies would write to the same map channel.
 
-Enable GalNet Bridge and X4Native, restart X4, then load a save. Check the ship, sector, active mission, sector counts and diplomatic relationships against the game. Reload the exact save and check that pre-save reports return and post-save developments disappear. The bridge has no controls for sending commands to X4.
+Enable GalNet News and X4Native, restart X4, then load a save. Check the ship, sector, active mission, sector counts and diplomatic relationships against the game. Reload the exact save and check that pre-save reports return and post-save developments disappear. The bridge has no controls for sending commands to X4.
 
 ## Debug logging
 
-Debug logging is off by default. Turn on **Debug logging** for GalNet Bridge under **Settings > Extensions**. The bridge follows the setting at once. The bundled companion follows it the next time it starts, so restart X4 to include it. For a standalone server, add `--debug`.
+Debug logging is off by default. Turn on **Debug logging** for GalNet News under **Settings > Extensions**. The bridge follows the setting at once. The bundled companion follows it the next time it starts, so restart X4 to include it. For a standalone server, add `--debug`.
 
 | | Off | On |
 | --- | --- | --- |
@@ -429,9 +429,9 @@ To check combat headlines beyond the fixed story samples, run `python tools/repl
 
 It also restores each retained combat snapshot independently, finishes the partial minute and lets the fight go quiet without drawing events from a later timeline. Where a prior lead and unchanged toll are available, it checks that the same event still leads. Older wording is refreshed before comparison when the supporting evidence survives. A mismatch fails the run. Use `--jsonl` to inspect uninterrupted versions and `--organization` to set the player name. Missing events and the actual timing of X4 callbacks cannot be reconstructed.
 
-GalNet refreshes older procedural reports for display using the evidence available at publication on that save's timeline. It keeps the saved articles and their timestamps intact. Imported stories, editor rewrites and reports without enough supporting evidence keep their earlier copy.
+GalNet News refreshes older procedural reports for display using the evidence available at publication on that save's timeline. It keeps the saved articles and their timestamps intact. Imported stories, editor rewrites and reports without enough supporting evidence keep their earlier copy.
 
-The launcher tests need the staged bundle and native test host. They use disposable copies on separate ports, load the actual DLL, check that the same child survives repeated unloads and reloads, and verify clean shutdown even if the host exits during startup or terminates abruptly. They also check a pre-existing manual server and the missing and disabled bundle cases. For an in-game check, start X4 with port 8474 free, check the PID in the companion log, run `/reloadui`, verify the same PID still serves GalNet, then quit X4 and confirm the process exits. Repeat with a manual server and check that it stays up.
+The launcher tests need the staged bundle and native test host. They use disposable copies on separate ports, load the actual DLL, check that the same child survives repeated unloads and reloads, and verify clean shutdown even if the host exits during startup or terminates abruptly. They also check a pre-existing manual server and the missing and disabled bundle cases. For an in-game check, start X4 with port 8474 free, check the PID in the companion log, run `/reloadui`, verify the same PID still serves GalNet News, then quit X4 and confirm the process exits. Repeat with a manual server and check that it stays up.
 
 The native tests use simulated game callbacks. Bridge tests use an isolated test channel. The newsroom tests use temporary databases and simulated model responses. These checks cannot confirm in-game performance, stability or model quality.
 

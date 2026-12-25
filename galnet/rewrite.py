@@ -14,7 +14,7 @@ else:
     from newsroom import FACTIONS, report_voice
     from figures import money, rounded, present
 
-INSTRUCTIONS = """You edit a GalNet newswire for X4. Return JSON with only title and body strings.
+INSTRUCTIONS = """You edit a GalNet News report for X4. Return JSON with only title and body strings.
 Rewrite the current report as a short, specific dispatch. Keep the headline under 110 characters.
 Report in the third person. The internal faction ID player refers to the organisation named in
 the draft, or an independent operator if unnamed. Preserve that attribution. Never address the reader.

@@ -21,7 +21,7 @@ FACTIONS = {
 }
 RELATIONS = {"A": "ally", "W": "hostile", "E": "enemy", "N": "neutral"}
 EVENT_LIMIT, ARTICLE_LIMIT, SAVE_LIMIT = 100_000, 4096, 500
-ARCHIVE_VERSION = 1  # Earlier GalNet archives used SQLite's default of zero.
+ARCHIVE_VERSION = 1  # Earlier GalNet News archives used SQLite's default of zero.
 RECENT_SAVES = 50  # Their reports outlast others when the archive is full.
 HOURS = (1, 2, 4, 8)
 DEFAULT_HOURS = 2
@@ -80,7 +80,7 @@ def _legacy_names(item, boron):
 
 
 def report_voice(item):
-    """Read older GalNet copy in third person without rewriting saved or imported news."""
+    """Read older GalNet News copy in third person without rewriting saved or imported news."""
     facts = item.get("facts", {})
     if item.get("sourceKey") or item.get("status") == "source":
         return item
@@ -198,7 +198,7 @@ def transfer(first, last, changes, names=None):
     if current != "ownerless" and last["contested"]:
         body += " The sector remains contested."
     if changes > 1:
-        body += f" GalNet recorded {changes} ownership changes during this reporting window."
+        body += f" GalNet News recorded {changes} ownership changes during this reporting window."
     return dict(tag="Territory", location=sector, time=last["time"], title=title, body=body,
                 channels=[f for f in (previous, current) if f in FACTIONS],
                 facts=dict(topic="control/" + first["code"], sector=sector, previous=previous, current=current,
@@ -248,7 +248,7 @@ def compose(events, names=None):
                     f"{'up' if delta > 0 else 'down'} from {before} at the start of the reporting window.")
             body += " This survey recorded only faction totals. The sector and ownership change remain unconfirmed."
             if facts["changes"] > 1:
-                body += f" GalNet recorded {facts['changes']} changes to the tally over that period."
+                body += f" GalNet News recorded {facts['changes']} changes to the tally over that period."
         elif kind == "diplomacy":
             # X4 relations are directional. Collapse only identical reciprocal changes.
             reverse = groups.get((kind, "/".join(reversed(ids))))
@@ -311,14 +311,14 @@ class Newsroom:
         # Check identity and compatibility before switching journal modes, upgrading or pruning.
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
         if version not in (0, ARCHIVE_VERSION):
-            raise sqlite3.DatabaseError(f"Unsupported GalNet archive version {version}. Check the companion version.")
+            raise sqlite3.DatabaseError(f"Unsupported GalNet News archive version {version}. Check the companion version.")
         tables = {row[0] for row in self.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if tables and "checkpoint" not in tables:
-            raise sqlite3.DatabaseError("Unrecognised GalNet archive. Check the database path.")
+            raise sqlite3.DatabaseError("Unrecognised GalNet News archive. Check the database path.")
         state = self.db.execute("SELECT * FROM checkpoint").fetchone() if tables else None
         self.frame = json.loads(state["frame"]) if state else None
         if state and not valid(self.frame):
-            raise sqlite3.DatabaseError("Invalid GalNet checkpoint. Check the archive and bridge version.")
+            raise sqlite3.DatabaseError("Invalid GalNet News checkpoint. Check the archive and bridge version.")
         self.run = state["run"] if state else None
         self.end = state["window_end"] if state else None
         upgrade = not self.db.execute("SELECT 1 FROM sqlite_master WHERE name='engagements'").fetchone()

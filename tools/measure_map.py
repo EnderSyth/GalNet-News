@@ -12,7 +12,7 @@ def describe(frame):
     if not perf:
         return "No map telemetry yet."
     if not perf.get("count"):
-        return "No timings. Turn on Debug logging for GalNet Bridge under Settings, Extensions."
+        return "No timings. Turn on Debug logging for GalNet News under Settings, Extensions."
     lines = [f"Map callbacks over the last minute: {perf['meanMs']:.4f} ms mean, "
              f"{perf['p99UpperMs']:.4f} ms p99 upper bound, {perf['maxMs']:.4f} ms peak"]
     for section, survey in perf["sections"].items():

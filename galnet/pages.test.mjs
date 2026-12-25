@@ -230,7 +230,7 @@ test('a smaller faction gets a partial profile that names the gaps', t => {
   assert.match(text, /About 119/)
   assert.match(text, /No shipyard deliveries on record/)
   assert.match(text, /Attacks you on sight/)
-  assert.match(text, /Not available\. GalNet reads relations between 1 major factions only/)
+  assert.match(text, /Not available\. GalNet News reads relations between 1 major factions only/)
   assert.match(text, /Trade fleet None seen in the last survey/)
   assert.doesNotMatch(text, /Production/)
   assert.doesNotMatch(page.read('pageSummary'), /Show only news/)

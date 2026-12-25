@@ -2,7 +2,7 @@
 
 ## 1.15
 
-First public release, for X4: Foundations 9.00 build 634655.
+First release of GalNet News for X4: Foundations 9.00 build 634655.
 
 - Front page, reports and wire with news written from what happens in your game: battles, losses, sector ownership, invasions, shortages, diplomacy and construction.
 - Full map with X4's own icons, live positions of what you can see in the game, plans and reports.

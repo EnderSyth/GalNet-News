@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Freeze the Windows GalNet companion and stage it beside the native bridge.
+  Freeze the Windows GalNet News companion and stage it beside the native bridge.
 .DESCRIPTION
   Uses a private build environment and only the app's runtime assets. Requires
   x64 Python 3.11+ and PowerShell 7. Does not install anything in X4.
@@ -17,7 +17,7 @@ $target = Join-Path $root 'mods/galnet_bridge/companion'
 $venv = Join-Path $build 'venv/Scripts/python.exe'
 if (-not (Test-Path -LiteralPath $venv)) {
     & $Python -m venv "$build/venv"
-    if ($LASTEXITCODE) { throw 'Could not create the GalNet build environment.' }
+    if ($LASTEXITCODE) { throw 'Could not create the GalNet News build environment.' }
 }
 & $venv -c "import sys; assert sys.version_info >= (3,11) and sys.maxsize > 2**32, 'Requires x64 Python 3.11+'"
 if ($LASTEXITCODE) { throw 'Check the build Python version.' }

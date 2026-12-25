@@ -1,14 +1,39 @@
-# GalNet for X4: Foundations
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/logo/galnet-news.svg">
+    <img src="design/logo/galnet-news-light.svg" alt="GalNet News" width="322" height="80">
+  </picture>
+</h1>
 
-GalNet is a news service, tactical map and war room for [X4: Foundations](https://www.egosoft.com/games/x4/info_en.php). It watches your game and writes reports about what happens in it: battles, lost ships and stations, sectors that change hands, invasions, shortages, diplomacy and new stations. You read them in a web browser, on a second screen, a tablet or in the Steam overlay.
+<p align="center"><strong>Live news, tactical maps and faction intelligence for X4: Foundations</strong></p>
 
-- **Front page and reports:** the most important stories first, with the figures behind them. Follow one faction or the whole galaxy.
-- **Full map:** X4's own icons, the ships and stations you can see, plans and reports.
-- **Combat:** losses and kills by faction, fleet strength, war balance and invasions.
-- **Trade:** risk for your traders by sector, shortages and local opportunities.
-- **History that follows your saves:** load an older save and its reports come back.
+<p align="center">
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#requirements">Requirements</a> ·
+  <a href="#install">Install</a> ·
+  <a href="galnet/README.md">Player guide</a> ·
+  <a href="#troubleshooting">Troubleshooting</a>
+</p>
 
-GalNet only reads the game. It gives no orders and changes nothing in your save.
+GalNet News turns events in your [X4: Foundations](https://www.egosoft.com/games/x4/info_en.php) game into a live front page. Follow a battle from the first attack to the last retreat, see which sectors changed hands and find stations short of the wares in your hold.
+
+Open it in a browser on a second screen, a tablet or the Steam overlay. Your news history follows your saves. GalNet News reads the game without issuing orders or changing your save.
+
+## Screenshots
+
+**The battle for Family Zhin.** After nearly five hours of attacks, Zyarth still holds the sector. The report traces the heaviest assault minute by minute and shows where the Xenon lost 242 ships.
+
+[![GalNet News front page with the battle timeline, Family Zhin highlighted on the map and a comparison of wartime losses](design/screenshots/reports.png)](design/screenshots/reports.png)
+
+| Fleet strength | Trade opportunities |
+| --- | --- |
+| [![Combat ships by faction and size, with concentrations of warships on the map](design/screenshots/strength.png)](design/screenshots/strength.png) | [![Station shortages ranked by estimated value, with demand marked in green](design/screenshots/opportunities.png)](design/screenshots/opportunities.png) |
+| Compare fleets by ship size and see where each faction has massed its warships. | Look up a ware, find stations running short and check the risk in each sector. |
+| **Faction profiles** | **Galaxy map** |
+| [![Teladi Company profile showing its wars, shortages and 20 sectors highlighted in yellow](design/screenshots/profile.png)](design/screenshots/profile.png) | [![Full galaxy map with gate connections and sectors ranked by report count](design/screenshots/galaxy.png)](design/screenshots/galaxy.png) |
+| Pick a faction to follow its wars, economy, territory and latest reports. | Select a sector to read its reports. In a live game, zoom in to see ships and stations you can detect. |
+
+These screenshots come from a replay of one game session. The replay has no live ship positions. Select any image to see it full size.
 
 ## Requirements
 
@@ -19,7 +44,7 @@ GalNet only reads the game. It gives no orders and changes nothing in your save.
 | Mod loader | [X4Native](https://github.com/eg3r/X4Native) by eg3r, built for the same game build |
 | Game setting | Protected UI Mode **off** |
 
-> **Use X4Native for X4 9.00 build 634655.** The June 2026 X4Native release targets build 611726 and may be incompatible with 634655. We tested GalNet with X4Native built for 634655. Use the unofficial build supplied with GalNet or a matching official release from eg3r when available.
+> **Use X4Native for X4 9.00 build 634655.** The June 2026 X4Native release targets build 611726 and may be incompatible with 634655. We tested GalNet News with X4Native built for 634655. Use the unofficial build supplied with GalNet News or a matching official release from eg3r when available.
 
 DLCs are optional.
 
@@ -36,19 +61,19 @@ DLCs are optional.
    ```
 
    If you see `extensions\GalNet-1.15\galnet_bridge` instead, move `galnet_bridge` up into `extensions`. X4 does not look any deeper.
-5. Start X4 and open **Settings > Extensions**. **X4Native** and **GalNet Bridge** must be on. Set **Protected UI Mode** to **Off**. X4 warns you about this, because the setting protects your PC from harmful mods. X4Native cannot load with it, so turn it off only if you trust the mods you use.
+5. Start X4 and open **Settings > Extensions**. **X4Native** and **GalNet News** must be on. Set **Protected UI Mode** to **Off**. X4 warns you about this, because the setting protects your PC from harmful mods. X4Native cannot load with it, so turn it off only if you trust the mods you use.
 6. Quit X4, start it again and load a game.
 7. Open <http://localhost:8474/> in a browser on the same PC and bookmark it. In the Steam overlay, press Shift+Tab and use its web browser.
 
-**Live** at the top means that GalNet receives your game. The first reports appear after a few minutes, because GalNet reports changes from the moment you start it. Fleet counts and trade risk take longer to fill in.
+**Live** at the top means that GalNet News receives your game. The first reports appear after a few minutes, because GalNet News reports changes from the moment you start it. Fleet counts and trade risk take longer to fill in.
 
 ## Troubleshooting
 
-**The page does not open.** The GalNet program starts together with the game, so the page only exists while X4 runs. If X4 is running, go through this list:
+**The page does not open.** The GalNet News program starts together with the game, so the page only exists while X4 runs. If X4 is running, go through this list:
 
 1. Is **Protected UI Mode** off, and did you restart X4 afterwards?
 2. Are both extensions on and in the right folders? See step 4 above.
-3. Does the game build match? Check the X4 start menu. GalNet 1.15 and the supplied X4Native build target 9.00 build 634655.
+3. Does the game build match? Check the X4 start menu. GalNet News 1.15 and the supplied X4Native build target 9.00 build 634655.
 4. Did Windows or your antivirus block a file? See below.
 5. Is another program using port 8474? Set the Windows environment variable `GALNET_PORT` to another number, such as `8480`, restart Steam and X4, and use that number in the address.
 
@@ -61,20 +86,20 @@ DLCs are optional.
 | Log | Shows |
 | --- | --- |
 | `Documents\Egosoft\X4\<number>\x4native\x4native.log` | Whether X4Native loaded. If this file does not exist, check Protected UI Mode and step 4. |
-| `Documents\Egosoft\X4\<number>\x4native\galnet_bridge\galnet_bridge.log` | Whether GalNet started with the game. If you see `GalNet disabled: incompatible SDK or missing game function`, check that X4Native and GalNet both target your game build. |
+| `Documents\Egosoft\X4\<number>\x4native\galnet_bridge\galnet_bridge.log` | Whether GalNet News started with the game. If you see `incompatible SDK or missing game function`, check that X4Native and GalNet News both target your game build. |
 | `%LOCALAPPDATA%\GalNet\companion.log` | Problems with the page or the history |
 
-**Smart App Control.** This Windows 11 feature can block programs that are not signed and that Microsoft does not know yet. GalNet and X4Native are not signed. It is often on for new PCs. See **Windows Security > App & browser control > Smart App Control**. If it blocks a file, please report which one, and leave the protection on. Windows [offers no exception for a single app](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003), and turning it off lowers the protection of the whole PC.
+**Smart App Control.** This Windows 11 feature can block programs that are not signed and that Microsoft does not know yet. GalNet News and X4Native are not signed. It is often on for new PCs. See **Windows Security > App & browser control > Smart App Control**. If it blocks a file, please report which one, and leave the protection on. Windows [offers no exception for a single app](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003), and turning it off lowers the protection of the whole PC.
 
 **Antivirus.** `GalNet.exe` is a Python program packed with PyInstaller. Some scanners distrust every program made this way. You can compare your download with `SHA256SUMS.txt` from the release, or [build it yourself](#build-from-source).
 
-**X4 won't start after an update.** Check whether GalNet and X4Native support the new build. With X4 closed, temporarily move `extensions\x4native` and `extensions\galnet_bridge` outside the game folder and try starting X4 again. Other mods that depend on X4Native will also be unavailable during this check.
+**X4 won't start after an update.** Check whether GalNet News and X4Native support the new build. With X4 closed, temporarily move `extensions\x4native` and `extensions\galnet_bridge` outside the game folder and try starting X4 again. Other mods that depend on X4Native will also be unavailable during this check.
 
-**The history cannot be opened.** Close X4. Make sure that the disk has free space. If the log still reports an error, move all files that start with `galnet.sqlite3` from `%LOCALAPPDATA%\GalNet` to another folder. GalNet then starts a new history. Keep the files together if you want to use them again.
+**The history cannot be opened.** Close X4. Make sure that the disk has free space. If the log still reports an error, move all files that start with `galnet.sqlite3` from `%LOCALAPPDATA%\GalNet` to another folder. GalNet News then starts a new history. Keep the files together if you want to use them again.
 
 ## Phone and tablet
 
-Turn on **Phone and tablet access** for GalNet Bridge under **Settings > Extensions**, then restart X4. Windows asks whether `GalNet.exe` may use your network. Allow private networks only. GalNet shows the address for your phone under your situation, below the map. It is off by default, and you should leave it off on networks that you share with strangers. [More about this](galnet/README.md#phones-and-tablets)
+Turn on **Phone and tablet access** for GalNet News under **Settings > Extensions**, then restart X4. Windows asks whether `GalNet.exe` may use your network. Allow private networks only. GalNet News shows the address for your phone under your situation, below the map. It is off by default, and you should leave it off on networks that you share with strangers. [More about this](galnet/README.md#phones-and-tablets)
 
 ## Update
 
@@ -86,15 +111,15 @@ Your history is in `%LOCALAPPDATA%\GalNet` and stays.
 
 ## Uninstall
 
-Close X4 and delete `extensions\galnet_bridge`. Also delete `extensions\x4native` if no other mod needs it, and turn Protected UI Mode on again. Your saves keep working. GalNet stores nothing in them.
+Close X4 and delete `extensions\galnet_bridge`. Also delete `extensions\x4native` if no other mod needs it, and turn Protected UI Mode on again. Your saves keep working. GalNet News stores nothing in them.
 
-The folder `%LOCALAPPDATA%\GalNet` holds your news history. Keep it if you may come back to GalNet. Deleting it cannot be undone.
+The folder `%LOCALAPPDATA%\GalNet` holds your news history. Keep it if you may come back to GalNet News. Deleting it cannot be undone.
 
 ## Privacy
 
-GalNet does not connect to the internet and collects nothing about you. It reads the running game and your X4 saves, and keeps its history in `%LOCALAPPDATA%\GalNet`. Only your own PC can open the page unless you turn on access for phones and tablets.
+GalNet News does not connect to the internet and collects nothing about you. It reads the running game and your X4 saves, and keeps its history in `%LOCALAPPDATA%\GalNet`. Only your own PC can open the page unless you turn on access for phones and tablets.
 
-GalNet writes all reports by fixed rules. You can have an AI model that runs in [Ollama](https://ollama.com/) reword them. This is off by default. If you turn it on and choose a cloud model there, the text of the reports leaves your PC. [How to turn it on](galnet/README.md#optional-ai-editor)
+GalNet News writes all reports by fixed rules. You can have an AI model that runs in [Ollama](https://ollama.com/) reword them. This is off by default. If you turn it on and choose a cloud model there, the text of the reports leaves your PC. [How to turn it on](galnet/README.md#optional-ai-editor)
 
 ## How it works
 
@@ -119,6 +144,6 @@ Open an issue with your X4 version and build, the three logs above and what you 
 
 ## License
 
-GalNet's code is under the [MIT License](LICENSE). See [CREDITS.md](CREDITS.md) for the projects it uses.
+GalNet News is available under the [MIT License](LICENSE). See [CREDITS.md](CREDITS.md) for the projects it uses.
 
-X4: Foundations belongs to Egosoft. GalNet is a fan project and is not affiliated with or endorsed by Egosoft.
+X4: Foundations belongs to Egosoft. GalNet News is a fan project and is not affiliated with or endorsed by Egosoft.

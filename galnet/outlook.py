@@ -228,7 +228,7 @@ def _again(item, before):
 def _earlier(before):
     n = len(before) - 1
     return (f"The first attempt, at {at(before[0]['launched'])}, ended in withdrawal." if n == 1 else
-            f"GalNet recorded {battle.number(n)} earlier assaults there since {at(before[0]['launched'])}, and all of them ended in withdrawal.")
+            f"GalNet News recorded {battle.number(n)} earlier assaults there since {at(before[0]['launched'])}, and all of them ended in withdrawal.")
 
 
 def _persistence(db, run, item, attempts, names):

@@ -1,4 +1,4 @@
-"""GalNet server, for this PC only unless --lan is set. The game never waits for a web client."""
+"""GalNet News server, for this PC only unless --lan is set. The game never waits for a web client."""
 import argparse
 from contextlib import ExitStack, contextmanager
 import ipaddress
@@ -346,7 +346,7 @@ class Companion(ThreadingHTTPServer):
         except sqlite3.Error:
             # A full disk or a locked file fails on every sample. Do not fill the log with it.
             if time.monotonic() >= self.next_warning:
-                logging.exception("Could not record GalNet data")
+                logging.exception("Could not record GalNet News data")
                 self.next_warning = time.monotonic() + 60
             self.publication = None
             self.version = self.ledger = None
@@ -412,7 +412,7 @@ def main():
     parser.add_argument("--game-handle", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--instance-handle", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--port", type=int, default=os.getenv("GALNET_PORT", "8474"))
-    parser.add_argument("--lan", action="store_true", help="Let phones and other computers on your network read GalNet")
+    parser.add_argument("--lan", action="store_true", help="Let phones and other computers on your network read GalNet News")
     parser.add_argument("--profile", type=Path, help="X4 profile folder when more than one profile exists")
     parser.add_argument("--no-history", action="store_true", help="Skip public news from X4 saves")
     parser.add_argument("--debug", action="store_true", help="Log how long each part of the companion takes")
@@ -455,7 +455,7 @@ def main():
                 stop = threading.Event()
                 stack.callback(stop.set)
                 threading.Thread(target=rewrite.worker, args=(args.db, args.model, stop), daemon=True).start()
-            message = f"GalNet listening on http://localhost:{args.port}/ ({args.model or 'procedural'})"
+            message = f"GalNet News listening on http://localhost:{args.port}/ ({args.model or 'procedural'})"
             if args.lan:
                 message += f", open to your network at http://{network_address()}:{args.port}/"
             logging.info("%s PID %s", message, os.getpid())
@@ -468,14 +468,14 @@ def main():
                     server.history.finish(server.desk)
                 raise
     except (GameExited, KeyboardInterrupt):
-        logging.info("GalNet stopped")
+        logging.info("GalNet News stopped")
     except sqlite3.Error:
-        logging.exception("GalNet cannot use its history in %s. Close X4. Check that the disk has space and that no other "
+        logging.exception("GalNet News cannot use its history in %s. Close X4. Check that the disk has space and that no other "
                           "program is using the file. If it still fails, move galnet.sqlite3 and the files that start "
-                          "with the same name to another folder. GalNet then starts a new history.", args.db)
+                          "with the same name to another folder. GalNet News then starts a new history.", args.db)
         return 1
     except Exception:
-        logging.exception("GalNet server failed")
+        logging.exception("GalNet News server failed")
         return 1
     return 0
 

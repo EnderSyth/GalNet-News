@@ -153,7 +153,7 @@ def read_save(path, saved_at=None, campaign=None, time_range=None):
 
 
 def profile_path():
-    """The X4 profile that GalNet Bridge used last, including redirected Windows Documents folders."""
+    """The X4 profile that GalNet News used last, including redirected Windows Documents folders."""
     import ctypes
     folder = ctypes.create_unicode_buffer(32768)
     if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, folder):

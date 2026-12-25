@@ -1,6 +1,6 @@
 """X4's own map icons, decoded in memory from the player's installed game.
 
-The artwork belongs to Egosoft, so it is never written to disk or shipped with GalNet.
+The artwork belongs to Egosoft, so it is never written to disk or shipped with GalNet News.
 Without a readable game folder the map draws its own simple shapes instead.
 """
 import gzip

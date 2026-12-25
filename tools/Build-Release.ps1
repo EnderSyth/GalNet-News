@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds, tests and packs a GalNet release into build\release\.
+  Builds, tests and packs a GalNet News release into build\release\.
 .DESCRIPTION
   Writes GalNet-<version>.zip, X4Native-<game build>-for-GalNet.zip and SHA256SUMS.txt.
   Stops if a test fails, if a DLL needs a C++ runtime that players may not have, or if a file
@@ -21,7 +21,7 @@ $number = ([xml](Get-Content -LiteralPath "$mod\content.xml" -Raw)).content.vers
 $version = '{0}.{1:00}' -f [math]::Floor([int]$number / 100), ([int]$number % 100)
 foreach ($check in @(
         @('native\galnet\bridge.cpp', "[`"bridgeVersion`"] = `"$version`""), @('galnet\server.py', "newsroomVersion=`"$version`""),
-        @('tools\release\README.txt', "GalNet $version "))) {
+        @('tools\release\README.txt', "GalNet News $version "))) {
     if (-not (Get-Content -LiteralPath "$root\$($check[0])" -Raw).Contains($check[1])) { throw "$($check[0]) is not at version $version." }
 }
 
