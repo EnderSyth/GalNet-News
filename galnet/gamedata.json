@@ -1,0 +1,2267 @@
+{
+ "version": "9.00",
+ "ships": {
+  "#dace": [
+   "xl",
+   "carrier"
+  ],
+  ")Alligator": [
+   "m",
+   "miner"
+  ],
+  ")Bolo": [
+   "m",
+   "miner"
+  ],
+  ")Chthonios E": [
+   "l",
+   "largeminer"
+  ],
+  ")Courier": [
+   "s",
+   "miner"
+  ],
+  ")Crane E": [
+   "l",
+   "largeminer"
+  ],
+  ")Grouper": [
+   "s",
+   "miner"
+  ],
+  ")Hokkaido": [
+   "l",
+   "largeminer"
+  ],
+  ")Kopis": [
+   "s",
+   "miner"
+  ],
+  ")Magpie": [
+   "s",
+   "miner"
+  ],
+  ")Porpoise": [
+   "m",
+   "miner"
+  ],
+  ")Raleigh": [
+   "s",
+   "courier"
+  ],
+  ")Rorqual": [
+   "l",
+   "largeminer"
+  ],
+  ")Tethys": [
+   "s",
+   "miner"
+  ],
+  ")Tuatara": [
+   "s",
+   "miner"
+  ],
+  ")Wyvern": [
+   "l",
+   "largeminer"
+  ],
+  "Albatross Sentinel": [
+   "xl",
+   "builder"
+  ],
+  "Albatross Vanguard": [
+   "xl",
+   "builder"
+  ],
+  "Ares": [
+   "s",
+   "heavyfighter"
+  ],
+  "Asgard": [
+   "xl",
+   "battleship"
+  ],
+  "Asp": [
+   "s",
+   "fighter"
+  ],
+  "Asp Raider": [
+   "s",
+   "fighter"
+  ],
+  "Astrid": [
+   "m",
+   "transporter"
+  ],
+  "Atlas E": [
+   "xl",
+   "resupplier"
+  ],
+  "Atlas Sentinel": [
+   "xl",
+   "resupplier"
+  ],
+  "Atlas Vanguard": [
+   "xl",
+   "resupplier"
+  ],
+  "B": [
+   "m",
+   "corvette"
+  ],
+  "Balaur": [
+   "s",
+   "heavyfighter"
+  ],
+  "Baldric": [
+   "m",
+   "transporter"
+  ],
+  "Barbarossa": [
+   "l",
+   "scavenger"
+  ],
+  "Barracuda": [
+   "s",
+   "heavyfighter"
+  ],
+  "Behemoth E": [
+   "l",
+   "destroyer"
+  ],
+  "Behemoth Sentinel": [
+   "l",
+   "destroyer"
+  ],
+  "Behemoth Vanguard": [
+   "l",
+   "destroyer"
+  ],
+  "Boa": [
+   "m",
+   "transporter"
+  ],
+  "Buffalo": [
+   "l",
+   "freighter"
+  ],
+  "Buzzard Sentinel": [
+   "s",
+   "fighter"
+  ],
+  "Buzzard Vanguard": [
+   "s",
+   "fighter"
+  ],
+  "Callisto Sentinel": [
+   "s",
+   "courier"
+  ],
+  "Callisto Vanguard": [
+   "s",
+   "courier"
+  ],
+  "Cerberus Sentinel": [
+   "m",
+   "frigate"
+  ],
+  "Cerberus Vanguard": [
+   "m",
+   "frigate"
+  ],
+  "Chimera": [
+   "s",
+   "heavyfighter"
+  ],
+  "Cobra": [
+   "m",
+   "frigate"
+  ],
+  "Colony Ship": [
+   "xl",
+   "freighter"
+  ],
+  "Colossus E": [
+   "xl",
+   "carrier"
+  ],
+  "Colossus Sentinel": [
+   "xl",
+   "carrier"
+  ],
+  "Colossus Vanguard": [
+   "xl",
+   "carrier"
+  ],
+  "Condor Sentinel": [
+   "xl",
+   "carrier"
+  ],
+  "Condor Vanguard": [
+   "xl",
+   "carrier"
+  ],
+  "Cormorant Vanguard": [
+   "m",
+   "transporter"
+  ],
+  "Courier Sentinel": [
+   "s",
+   "courier"
+  ],
+  "Courier Vanguard": [
+   "s",
+   "courier"
+  ],
+  "Cutlass": [
+   "s",
+   "fighter"
+  ],
+  "Cypher": [
+   "m",
+   "envoy"
+  ],
+  "Dart": [
+   "s",
+   "fighter"
+  ],
+  "Demeter Sentinel": [
+   "m",
+   "transporter"
+  ],
+  "Demeter Vanguard": [
+   "m",
+   "transporter"
+  ],
+  "Discoverer Sentinel": [
+   "s",
+   "scout"
+  ],
+  "Discoverer Vanguard": [
+   "s",
+   "scout"
+  ],
+  "Dolphin": [
+   "m",
+   "transporter"
+  ],
+  "Donia": [
+   "l",
+   "largeminer"
+  ],
+  "Dragon": [
+   "m",
+   "corvette"
+  ],
+  "Dragon Raider": [
+   "m",
+   "corvette"
+  ],
+  "Eclipse Sentinel": [
+   "s",
+   "heavyfighter"
+  ],
+  "Eclipse Vanguard": [
+   "s",
+   "heavyfighter"
+  ],
+  "Elephant": [
+   "xl",
+   "builder"
+  ],
+  "Elite Sentinel": [
+   "s",
+   "fighter"
+  ],
+  "Elite Sport": [
+   "s",
+   "fighter"
+  ],
+  "Elite Vanguard": [
+   "s",
+   "fighter"
+  ],
+  "Envoy": [
+   "m",
+   "envoy"
+  ],
+  "Erlking": [
+   "xl",
+   "battleship"
+  ],
+  "F": [
+   "s",
+   "heavyfighter"
+  ],
+  "Falcon Sentinel": [
+   "s",
+   "fighter"
+  ],
+  "Falcon Vanguard": [
+   "s",
+   "fighter"
+  ],
+  "Falx": [
+   "m",
+   "frigate"
+  ],
+  "Forager": [
+   "s",
+   "fighter"
+  ],
+  "Frog": [
+   "s",
+   "courier"
+  ],
+  "Gannascus": [
+   "xl",
+   "builder"
+  ],
+  "Gladius": [
+   "s",
+   "heavyfighter"
+  ],
+  "Gorgon Sentinel": [
+   "m",
+   "frigate"
+  ],
+  "Gorgon Vanguard": [
+   "m",
+   "frigate"
+  ],
+  "Guillemot Sentinel": [
+   "s",
+   "scout"
+  ],
+  "Guillemot Vanguard": [
+   "s",
+   "scout"
+  ],
+  "Guppy": [
+   "l",
+   "carrier"
+  ],
+  "H": [
+   "l",
+   "destroyer"
+  ],
+  "Helios E": [
+   "l",
+   "freighter"
+  ],
+  "Helios Sentinel": [
+   "l",
+   "freighter"
+  ],
+  "Helios Vanguard": [
+   "l",
+   "freighter"
+  ],
+  "Heracles Sentinel": [
+   "xl",
+   "builder"
+  ],
+  "Heracles Vanguard": [
+   "xl",
+   "builder"
+  ],
+  "Hermes Sentinel": [
+   "m",
+   "transporter"
+  ],
+  "Hermes Vanguard": [
+   "m",
+   "transporter"
+  ],
+  "Heron E": [
+   "l",
+   "freighter"
+  ],
+  "Heron Sentinel": [
+   "l",
+   "freighter"
+  ],
+  "Heron Vanguard": [
+   "l",
+   "freighter"
+  ],
+  "Hive Guard": [
+   "m",
+   "heavyfighter"
+  ],
+  "Honshu": [
+   "xl",
+   "resupplier"
+  ],
+  "Hydra": [
+   "m",
+   "corvette"
+  ],
+  "Hydra Regal": [
+   "m",
+   "corvette"
+  ],
+  "Hyperion": [
+   "l",
+   "expeditionary"
+  ],
+  "I": [
+   "xl",
+   "battleship"
+  ],
+  "Ides Sentinel": [
+   "m",
+   "transporter"
+  ],
+  "Ides Vanguard": [
+   "m",
+   "transporter"
+  ],
+  "Incarcatura Sentinel": [
+   "l",
+   "freighter"
+  ],
+  "Incarcatura Vanguard": [
+   "l",
+   "freighter"
+  ],
+  "Irukandji": [
+   "s",
+   "scout"
+  ],
+  "Jaguar": [
+   "s",
+   "scout"
+  ],
+  "Jian": [
+   "m",
+   "gunboat"
+  ],
+  "K": [
+   "xl",
+   "destroyer"
+  ],
+  "Kalis": [
+   "s",
+   "heavyfighter"
+  ],
+  "Katana": [
+   "m",
+   "corvette"
+  ],
+  "Kestrel Sentinel": [
+   "s",
+   "scout"
+  ],
+  "Kestrel Sport": [
+   "s",
+   "scout"
+  ],
+  "Kestrel Vanguard": [
+   "s",
+   "scout"
+  ],
+  "Kukri": [
+   "s",
+   "fighter"
+  ],
+  "Kuraokami": [
+   "m",
+   "corvette"
+  ],
+  "Kyd": [
+   "s",
+   "fighter"
+  ],
+  "Kyushu": [
+   "xl",
+   "builder"
+  ],
+  "Lux": [
+   "s",
+   "fighter"
+  ],
+  "M": [
+   "s",
+   "heavyfighter"
+  ],
+  "M0": [
+   "xl",
+   "battleship"
+  ],
+  "Magpie Sentinel": [
+   "s",
+   "courier"
+  ],
+  "Magpie Vanguard": [
+   "s",
+   "courier"
+  ],
+  "Mako": [
+   "s",
+   "fighter"
+  ],
+  "Mamba": [
+   "s",
+   "fighter"
+  ],
+  "Mammoth Sentinel": [
+   "xl",
+   "builder"
+  ],
+  "Mammoth Vanguard": [
+   "xl",
+   "builder"
+  ],
+  "Manticore": [
+   "m",
+   "tug"
+  ],
+  "Medium Drop Drone": [
+   "m",
+   "transporter"
+  ],
+  "Medium Terraforming Drone": [
+   "m",
+   "transporter"
+  ],
+  "Mercury Sentinel": [
+   "m",
+   "transporter"
+  ],
+  "Mercury Vanguard": [
+   "m",
+   "transporter"
+  ],
+  "Minotaur Raider": [
+   "m",
+   "scavenger"
+  ],
+  "Minotaur Sentinel": [
+   "m",
+   "gunboat"
+  ],
+  "Minotaur Vanguard": [
+   "m",
+   "gunboat"
+  ],
+  "Mokosi Sentinel": [
+   "l",
+   "freighter"
+  ],
+  "Mokosi Vanguard": [
+   "l",
+   "freighter"
+  ],
+  "Monitor": [
+   "xl",
+   "resupplier"
+  ],
+  "Moreya": [
+   "s",
+   "fighter"
+  ],
+  "N": [
+   "s",
+   "fighter"
+  ],
+  "Nemesis Sentinel": [
+   "m",
+   "corvette"
+  ],
+  "Nemesis Vanguard": [
+   "m",
+   "corvette"
+  ],
+  "Nimcha": [
+   "s",
+   "scout"
+  ],
+  "Nodan Sentinel": [
+   "s",
+   "fighter"
+  ],
+  "Nodan Vanguard": [
+   "s",
+   "fighter"
+  ],
+  "Nomad Sentinel": [
+   "xl",
+   "resupplier"
+  ],
+  "Nomad Vanguard": [
+   "xl",
+   "resupplier"
+  ],
+  "Nova Sentinel": [
+   "s",
+   "fighter"
+  ],
+  "Nova Vanguard": [
+   "s",
+   "fighter"
+  ],
+  "Obliterator": [
+   "xl",
+   "battleship"
+  ],
+  "Odachi": [
+   "m",
+   "corvette"
+  ],
+  "Odysseus E": [
+   "l",
+   "destroyer"
+  ],
+  "Odysseus Sentinel": [
+   "l",
+   "destroyer"
+  ],
+  "Odysseus Vanguard": [
+   "l",
+   "destroyer"
+  ],
+  "Okinawa": [
+   "l",
+   "freighter"
+  ],
+  "Okinawa Research": [
+   "l",
+   "freighter"
+  ],
+  "Orca": [
+   "xl",
+   "resupplier"
+  ],
+  "Osaka": [
+   "l",
+   "destroyer"
+  ],
+  "Osprey Sentinel": [
+   "m",
+   "frigate"
+  ],
+  "Osprey Vanguard": [
+   "m",
+   "frigate"
+  ],
+  "P": [
+   "m",
+   "corvette"
+  ],
+  "PE": [
+   "m",
+   "corvette"
+  ],
+  "Pegasus Sentinel": [
+   "s",
+   "scout"
+  ],
+  "Pegasus Vanguard": [
+   "s",
+   "scout"
+  ],
+  "Pelican Sentinel": [
+   "l",
+   "freighter"
+  ],
+  "Pelican Vanguard": [
+   "l",
+   "freighter"
+  ],
+  "Peregrine Sentinel": [
+   "m",
+   "gunboat"
+  ],
+  "Peregrine Vanguard": [
+   "m",
+   "gunboat"
+  ],
+  "Perseus Sentinel": [
+   "s",
+   "fighter"
+  ],
+  "Perseus Vanguard": [
+   "s",
+   "fighter"
+  ],
+  "Phoenix E": [
+   "l",
+   "destroyer"
+  ],
+  "Phoenix Sentinel": [
+   "l",
+   "destroyer"
+  ],
+  "Phoenix Vanguard": [
+   "l",
+   "destroyer"
+  ],
+  "Piranha": [
+   "s",
+   "scout"
+  ],
+  "Prometheus": [
+   "m",
+   "transporter"
+  ],
+  "Protector": [
+   "s",
+   "fighter"
+  ],
+  "Pulsar Vanguard": [
+   "s",
+   "heavyfighter"
+  ],
+  "Python": [
+   "xl",
+   "battleship"
+  ],
+  "Quasar Vanguard": [
+   "s",
+   "heavyfighter"
+  ],
+  "Queen's Guard": [
+   "m",
+   "heavyfighter"
+  ],
+  "Rapier": [
+   "s",
+   "scout"
+  ],
+  "Raptor": [
+   "xl",
+   "carrier"
+  ],
+  "Rattlesnake": [
+   "l",
+   "destroyer"
+  ],
+  "Ravager": [
+   "l",
+   "destroyer"
+  ],
+  "Raven": [
+   "s",
+   "courier"
+  ],
+  "Ray": [
+   "l",
+   "destroyer"
+  ],
+  "S": [
+   "m",
+   "miner"
+  ],
+  "SE": [
+   "m",
+   "miner"
+  ],
+  "Sapporo": [
+   "l",
+   "destroyer"
+  ],
+  "Selene Sentinel": [
+   "l",
+   "freighter"
+  ],
+  "Selene Vanguard": [
+   "l",
+   "freighter"
+  ],
+  "Sentinel)Chthonios  Sentinel": [
+   "l",
+   "largeminer"
+  ],
+  "Sentinel)Crane  Sentinel": [
+   "l",
+   "largeminer"
+  ],
+  "Sentinel)Drill  Sentinel": [
+   "m",
+   "miner"
+  ],
+  "Sentinel)Magnetar  Sentinel": [
+   "l",
+   "largeminer"
+  ],
+  "Sentinel)Manorina  Sentinel": [
+   "m",
+   "miner"
+  ],
+  "Sentinel)Plutus  Sentinel": [
+   "m",
+   "miner"
+  ],
+  "Sentinel)Sunder  Sentinel": [
+   "m",
+   "miner"
+  ],
+  "Shark": [
+   "xl",
+   "carrier"
+  ],
+  "Shih": [
+   "s",
+   "heavyfighter"
+  ],
+  "Shuyaku Sentinel": [
+   "l",
+   "freighter"
+  ],
+  "Shuyaku Vanguard": [
+   "l",
+   "freighter"
+  ],
+  "Small Drop Drone": [
+   "s",
+   "courier"
+  ],
+  "Small Terraforming Drone": [
+   "s",
+   "courier"
+  ],
+  "Sonra Sentinel": [
+   "l",
+   "freighter"
+  ],
+  "Sonra Vanguard": [
+   "l",
+   "freighter"
+  ],
+  "Stork Sentinel": [
+   "xl",
+   "resupplier"
+  ],
+  "Stork Vanguard": [
+   "xl",
+   "resupplier"
+  ],
+  "Sturgeon": [
+   "l",
+   "freighter"
+  ],
+  "Syn": [
+   "l",
+   "destroyer"
+  ],
+  "T": [
+   "s",
+   "scout"
+  ],
+  "Takoba": [
+   "s",
+   "fighter"
+  ],
+  "Tern Sentinel": [
+   "m",
+   "transporter"
+  ],
+  "Tern Vanguard": [
+   "m",
+   "transporter"
+  ],
+  "Terrapin": [
+   "s",
+   "courier"
+  ],
+  "Tethys Sentinel": [
+   "s",
+   "courier"
+  ],
+  "Tethys Vanguard": [
+   "s",
+   "courier"
+  ],
+  "Teuta": [
+   "l",
+   "compactor"
+  ],
+  "Theseus Sentinel": [
+   "s",
+   "fighter"
+  ],
+  "Theseus Sport": [
+   "s",
+   "fighter"
+  ],
+  "Theseus Vanguard": [
+   "s",
+   "fighter"
+  ],
+  "Thresher": [
+   "m",
+   "gunboat"
+  ],
+  "Tokyo": [
+   "xl",
+   "carrier"
+  ],
+  "Tuatara": [
+   "s",
+   "courier"
+  ],
+  "Unknown Ship": [
+   "xl",
+   "carrier"
+  ],
+  "Vanguard)Chthonios  Vanguard": [
+   "l",
+   "largeminer"
+  ],
+  "Vanguard)Crane  Vanguard": [
+   "l",
+   "largeminer"
+  ],
+  "Vanguard)Drill  Vanguard": [
+   "m",
+   "miner"
+  ],
+  "Vanguard)Magnetar  Vanguard": [
+   "l",
+   "largeminer"
+  ],
+  "Vanguard)Manorina  Vanguard": [
+   "m",
+   "miner"
+  ],
+  "Vanguard)Plutus  Vanguard": [
+   "m",
+   "miner"
+  ],
+  "Vanguard)Sunder  Vanguard": [
+   "m",
+   "miner"
+  ],
+  "Veles Sentinel": [
+   "l",
+   "freighter"
+  ],
+  "Veles Vanguard": [
+   "l",
+   "freighter"
+  ],
+  "Viper": [
+   "m",
+   "gunboat"
+  ],
+  "Vulture Sentinel": [
+   "m",
+   "transporter"
+  ],
+  "Vulture Vanguard": [
+   "m",
+   "transporter"
+  ],
+  "Walrus": [
+   "xl",
+   "builder"
+  ],
+  "Xperimental Shuttle": [
+   "s",
+   "heavyfighter"
+  ],
+  "Zeus E": [
+   "xl",
+   "carrier"
+  ],
+  "Zeus Sentinel": [
+   "xl",
+   "carrier"
+  ],
+  "Zeus Vanguard": [
+   "xl",
+   "carrier"
+  ]
+ },
+ "macros": {
+  "ship_arg_l_destroyer_01_a_macro": "fight",
+  "ship_arg_l_destroyer_01_b_macro": "fight",
+  "ship_arg_l_destroyer_02_a_macro": "fight",
+  "ship_arg_l_miner_liquid_01_a_macro": "mine",
+  "ship_arg_l_miner_liquid_01_b_macro": "mine",
+  "ship_arg_l_miner_solid_01_a_macro": "mine",
+  "ship_arg_l_miner_solid_01_b_macro": "mine",
+  "ship_arg_l_trans_container_01_a_macro": "trade",
+  "ship_arg_l_trans_container_01_b_macro": "trade",
+  "ship_arg_l_trans_container_02_a_macro": "trade",
+  "ship_arg_l_trans_container_02_b_macro": "trade",
+  "ship_arg_l_trans_container_03_a_macro": "trade",
+  "ship_arg_l_trans_container_03_b_macro": "trade",
+  "ship_arg_l_trans_container_04_a_macro": "trade",
+  "ship_arg_l_trans_container_04_b_macro": "trade",
+  "ship_arg_l_trans_container_05_a_macro": "trade",
+  "ship_arg_l_trans_container_05_b_macro": "trade",
+  "ship_arg_m_bomber_01_a_macro": "fight",
+  "ship_arg_m_bomber_01_b_macro": "fight",
+  "ship_arg_m_bomber_02_a_macro": "fight",
+  "ship_arg_m_frigate_01_a_macro": "fight",
+  "ship_arg_m_frigate_01_b_macro": "fight",
+  "ship_arg_m_miner_liquid_01_a_macro": "mine",
+  "ship_arg_m_miner_liquid_01_b_macro": "mine",
+  "ship_arg_m_miner_solid_01_a_macro": "mine",
+  "ship_arg_m_miner_solid_01_b_macro": "mine",
+  "ship_arg_m_trans_container_01_a_macro": "trade",
+  "ship_arg_m_trans_container_01_b_macro": "trade",
+  "ship_arg_m_trans_container_02_a_macro": "trade",
+  "ship_arg_m_trans_container_02_b_macro": "trade",
+  "ship_arg_s_fighter_01_a_macro": "fight",
+  "ship_arg_s_fighter_01_b_macro": "fight",
+  "ship_arg_s_fighter_02_a_macro": "fight",
+  "ship_arg_s_fighter_02_b_macro": "fight",
+  "ship_arg_s_fighter_03_a_macro": "fight",
+  "ship_arg_s_fighter_04_a_macro": "fight",
+  "ship_arg_s_heavyfighter_01_a_macro": "fight",
+  "ship_arg_s_heavyfighter_01_b_macro": "fight",
+  "ship_arg_s_heavyfighter_02_a_macro": "fight",
+  "ship_arg_s_miner_solid_01_a_macro": "mine",
+  "ship_arg_s_racer_01_a_macro": "racing",
+  "ship_arg_s_scout_01_a_macro": "fight",
+  "ship_arg_s_scout_01_b_macro": "fight",
+  "ship_arg_s_trans_container_01_a_macro": "trade",
+  "ship_arg_s_trans_container_01_b_macro": "trade",
+  "ship_arg_s_trans_container_02_a_macro": "trade",
+  "ship_arg_s_trans_container_02_b_macro": "trade",
+  "ship_arg_xl_builder_01_a_macro": "build",
+  "ship_arg_xl_builder_01_b_macro": "build",
+  "ship_arg_xl_carrier_01_a_macro": "fight",
+  "ship_arg_xl_carrier_01_b_macro": "fight",
+  "ship_arg_xl_carrier_02_a_macro": "fight",
+  "ship_arg_xl_resupplier_01_a_macro": "auxiliary",
+  "ship_arg_xl_resupplier_01_b_macro": "auxiliary",
+  "ship_arg_xs_police_01_a_macro": "fight",
+  "ship_atf_l_destroyer_01_a_macro": "fight",
+  "ship_atf_xl_battleship_01_a_macro": "fight",
+  "ship_bor_l_carrier_01_a_macro": "fight",
+  "ship_bor_l_destroyer_01_a_macro": "fight",
+  "ship_bor_l_miner_liquid_01_a_macro": "mine",
+  "ship_bor_l_miner_solid_01_a_macro": "mine",
+  "ship_bor_l_trans_container_01_a_macro": "trade",
+  "ship_bor_m_corvette_01_a_macro": "fight",
+  "ship_bor_m_corvette_02_a_macro": "fight",
+  "ship_bor_m_gunboat_01_a_macro": "fight",
+  "ship_bor_m_miner_liquid_01_a_macro": "mine",
+  "ship_bor_m_miner_solid_01_a_macro": "mine",
+  "ship_bor_m_trans_container_01_a_macro": "trade",
+  "ship_bor_s_fighter_01_a_macro": "fight",
+  "ship_bor_s_heavyfighter_01_a_macro": "fight",
+  "ship_bor_s_miner_solid_01_a_macro": "mine",
+  "ship_bor_s_scout_01_a_macro": "fight",
+  "ship_bor_s_scout_02_a_macro": "fight",
+  "ship_bor_s_trans_container_01_a_macro": "trade",
+  "ship_bor_xl_builder_01_a_macro": "build",
+  "ship_bor_xl_carrier_01_a_macro": "fight",
+  "ship_bor_xl_resupplier_01_a_macro": "auxiliary",
+  "ship_gen_m_corvette_01_macro": "fight",
+  "ship_gen_m_corvette_02_macro": "fight",
+  "ship_gen_m_transdrone_container_01_a_macro": "trade",
+  "ship_gen_m_transdrone_container_02_a_macro": "trade",
+  "ship_gen_m_tugboat_01_a_macro": "salvage",
+  "ship_gen_m_yacht_01_a_macro": "trade",
+  "ship_gen_s_fighter_01_a_macro": "fight",
+  "ship_gen_s_fighter_01_b_macro": "fight",
+  "ship_gen_s_racer_01_a_macro": "racing",
+  "ship_gen_s_transdrone_container_01_a_macro": "trade",
+  "ship_gen_s_transdrone_container_02_a_macro": "trade",
+  "ship_kha_l_destroyer_01_a_macro": "fight",
+  "ship_kha_m_fighter_01_a_macro": "fight",
+  "ship_kha_m_fighter_02_a_macro": "fight",
+  "ship_kha_s_fighter_01_a_macro": "fight",
+  "ship_kha_s_fighter_02_a_macro": "fight",
+  "ship_kha_xl_battleship_01_a_macro": "fight",
+  "ship_par_l_destroyer_01_a_macro": "fight",
+  "ship_par_l_destroyer_01_b_macro": "fight",
+  "ship_par_l_destroyer_02_a_macro": "fight",
+  "ship_par_l_expeditionary_01_a_macro": "fight",
+  "ship_par_l_miner_liquid_01_a_macro": "mine",
+  "ship_par_l_miner_liquid_01_b_macro": "mine",
+  "ship_par_l_miner_liquid_02_a_macro": "mine",
+  "ship_par_l_miner_solid_01_a_macro": "mine",
+  "ship_par_l_miner_solid_01_b_macro": "mine",
+  "ship_par_l_miner_solid_02_a_macro": "mine",
+  "ship_par_l_trans_container_01_a_macro": "trade",
+  "ship_par_l_trans_container_01_b_macro": "trade",
+  "ship_par_l_trans_container_02_a_macro": "trade",
+  "ship_par_l_trans_container_02_b_macro": "trade",
+  "ship_par_l_trans_container_03_a_macro": "trade",
+  "ship_par_m_corvette_01_a_macro": "fight",
+  "ship_par_m_corvette_01_b_macro": "fight",
+  "ship_par_m_frigate_01_a_macro": "fight",
+  "ship_par_m_frigate_01_b_macro": "fight",
+  "ship_par_m_miner_liquid_01_a_macro": "mine",
+  "ship_par_m_miner_liquid_01_b_macro": "mine",
+  "ship_par_m_miner_solid_01_a_macro": "mine",
+  "ship_par_m_miner_solid_01_b_macro": "mine",
+  "ship_par_m_trans_container_01_a_macro": "trade",
+  "ship_par_m_trans_container_01_b_macro": "trade",
+  "ship_par_m_trans_container_02_a_macro": "trade",
+  "ship_par_m_trans_container_02_b_macro": "trade",
+  "ship_par_m_trans_container_03_a_macro": "trade",
+  "ship_par_s_fighter_01_a_macro": "fight",
+  "ship_par_s_fighter_01_b_macro": "fight",
+  "ship_par_s_fighter_02_a_macro": "fight",
+  "ship_par_s_fighter_02_b_macro": "fight",
+  "ship_par_s_heavyfighter_01_a_macro": "fight",
+  "ship_par_s_miner_solid_01_a_macro": "mine",
+  "ship_par_s_racer_01_a_macro": "racing",
+  "ship_par_s_scout_01_a_macro": "fight",
+  "ship_par_s_scout_01_b_macro": "fight",
+  "ship_par_s_trans_container_01_a_macro": "trade",
+  "ship_par_s_trans_container_01_b_macro": "trade",
+  "ship_par_xl_builder_01_a_macro": "build",
+  "ship_par_xl_builder_01_b_macro": "build",
+  "ship_par_xl_carrier_01_a_macro": "fight",
+  "ship_par_xl_carrier_01_b_macro": "fight",
+  "ship_par_xl_carrier_02_a_macro": "fight",
+  "ship_par_xl_resupplier_01_a_macro": "auxiliary",
+  "ship_par_xl_resupplier_01_b_macro": "auxiliary",
+  "ship_par_xl_resupplier_02_a_macro": "auxiliary",
+  "ship_par_xs_police_01_a_macro": "fight",
+  "ship_pir_l_miner_solid_01_a_macro": "mine",
+  "ship_pir_l_scavenger_01_a_macro": "fight",
+  "ship_pir_l_scavenger_01_a_storyhighcapacity_macro": "fight",
+  "ship_pir_l_scrapper_01_macro": "dismantling",
+  "ship_pir_s_fighter_01_a_macro": "fight",
+  "ship_pir_s_fighter_02_a_macro": "fight",
+  "ship_pir_s_heavyfighter_01_a_macro": "fight",
+  "ship_pir_s_trans_condensate_01_a_macro": "trade",
+  "ship_pir_s_trans_container_01_a_macro": "trade",
+  "ship_pir_xl_battleship_01_a_macro": "fight",
+  "ship_pir_xl_builder_01_macro": "build",
+  "ship_spl_l_destroyer_01_a_macro": "fight",
+  "ship_spl_l_miner_liquid_01_a_macro": "mine",
+  "ship_spl_l_miner_solid_01_a_macro": "mine",
+  "ship_spl_l_trans_container_01_a_macro": "trade",
+  "ship_spl_m_bomber_01_a_macro": "fight",
+  "ship_spl_m_corvette_01_a_macro": "fight",
+  "ship_spl_m_corvette_01_b_macro": "fight",
+  "ship_spl_m_frigate_01_a_macro": "fight",
+  "ship_spl_m_miner_liquid_01_a_macro": "mine",
+  "ship_spl_m_miner_solid_01_a_macro": "mine",
+  "ship_spl_m_trans_container_01_a_macro": "trade",
+  "ship_spl_s_fighter_01_a_macro": "fight",
+  "ship_spl_s_fighter_02_a_macro": "fight",
+  "ship_spl_s_fighter_02_b_macro": "fight",
+  "ship_spl_s_heavyfighter_01_a_macro": "fight",
+  "ship_spl_s_heavyfighter_02_a_macro": "fight",
+  "ship_spl_s_miner_solid_01_a_macro": "mine",
+  "ship_spl_s_scenariofighter_01_a_macro": "fight",
+  "ship_spl_s_scout_01_a_macro": "fight",
+  "ship_spl_s_trans_container_01_a_macro": "trade",
+  "ship_spl_s_trans_container_01_plot_01_macro": "trade",
+  "ship_spl_xl_ark_01_a_macro": "trade",
+  "ship_spl_xl_battleship_01_a_macro": "fight",
+  "ship_spl_xl_builder_01_a_macro": "build",
+  "ship_spl_xl_carrier_01_a_macro": "fight",
+  "ship_spl_xl_resupplier_01_a_macro": "auxiliary",
+  "ship_spl_xs_police_01_a_macro": "trade",
+  "ship_tel_l_destroyer_01_a_macro": "fight",
+  "ship_tel_l_destroyer_01_b_macro": "fight",
+  "ship_tel_l_destroyer_02_a_macro": "fight",
+  "ship_tel_l_miner_liquid_01_a_macro": "mine",
+  "ship_tel_l_miner_liquid_01_b_macro": "mine",
+  "ship_tel_l_miner_liquid_02_a_macro": "mine",
+  "ship_tel_l_miner_solid_01_a_macro": "mine",
+  "ship_tel_l_miner_solid_01_b_macro": "mine",
+  "ship_tel_l_miner_solid_02_a_macro": "mine",
+  "ship_tel_l_trans_container_01_a_macro": "trade",
+  "ship_tel_l_trans_container_01_b_macro": "trade",
+  "ship_tel_l_trans_container_02_a_macro": "trade",
+  "ship_tel_l_trans_container_02_b_macro": "trade",
+  "ship_tel_l_trans_container_03_a_macro": "trade",
+  "ship_tel_m_bomber_01_a_macro": "fight",
+  "ship_tel_m_bomber_01_b_macro": "fight",
+  "ship_tel_m_frigate_01_a_macro": "fight",
+  "ship_tel_m_frigate_01_b_macro": "fight",
+  "ship_tel_m_miner_liquid_01_a_macro": "mine",
+  "ship_tel_m_miner_liquid_01_b_macro": "mine",
+  "ship_tel_m_miner_solid_01_a_macro": "mine",
+  "ship_tel_m_miner_solid_01_b_macro": "mine",
+  "ship_tel_m_trans_container_01_a_macro": "trade",
+  "ship_tel_m_trans_container_01_b_macro": "trade",
+  "ship_tel_m_trans_container_02_a_macro": "trade",
+  "ship_tel_m_trans_container_02_b_macro": "trade",
+  "ship_tel_m_trans_container_03_a_macro": "trade",
+  "ship_tel_s_fighter_01_a_macro": "fight",
+  "ship_tel_s_fighter_01_b_macro": "fight",
+  "ship_tel_s_fighter_02_a_macro": "fight",
+  "ship_tel_s_fighter_02_b_macro": "fight",
+  "ship_tel_s_miner_solid_01_a_macro": "mine",
+  "ship_tel_s_racer_01_a_macro": "racing",
+  "ship_tel_s_scout_01_a_macro": "fight",
+  "ship_tel_s_scout_01_b_macro": "fight",
+  "ship_tel_s_scout_02_a_macro": "fight",
+  "ship_tel_s_scout_02_b_macro": "fight",
+  "ship_tel_s_trans_container_01_a_macro": "trade",
+  "ship_tel_s_trans_container_01_b_macro": "trade",
+  "ship_tel_s_trans_container_02_a_macro": "trade",
+  "ship_tel_xl_builder_01_a_macro": "build",
+  "ship_tel_xl_builder_01_b_macro": "build",
+  "ship_tel_xl_carrier_01_a_macro": "fight",
+  "ship_tel_xl_carrier_01_b_macro": "fight",
+  "ship_tel_xl_resupplier_01_a_macro": "auxiliary",
+  "ship_tel_xl_resupplier_01_b_macro": "auxiliary",
+  "ship_tel_xs_police_01_a_macro": "fight",
+  "ship_tel_xs_police_02_a_macro": "fight",
+  "ship_tel_xs_police_03_a_macro": "fight",
+  "ship_ter_l_destroyer_01_a_macro": "fight",
+  "ship_ter_l_flagship_01_a_macro": "fight",
+  "ship_ter_l_flagship_01_b_macro": "fight",
+  "ship_ter_l_miner_liquid_01_a_macro": "mine",
+  "ship_ter_l_miner_solid_01_a_macro": "mine",
+  "ship_ter_l_research_01_a_macro": "trade",
+  "ship_ter_l_trans_container_01_a_macro": "trade",
+  "ship_ter_m_corvette_01_a_macro": "fight",
+  "ship_ter_m_corvette_02_a_macro": "fight",
+  "ship_ter_m_corvette_02_b_macro": "fight",
+  "ship_ter_m_frigate_01_a_macro": "fight",
+  "ship_ter_m_gunboat_01_a_macro": "fight",
+  "ship_ter_m_miner_liquid_01_a_macro": "mine",
+  "ship_ter_m_miner_solid_01_a_macro": "mine",
+  "ship_ter_m_trans_container_01_a_macro": "trade",
+  "ship_ter_s_fighter_01_a_macro": "fight",
+  "ship_ter_s_fighter_02_a_macro": "fight",
+  "ship_ter_s_fighter_03_a_macro": "fight",
+  "ship_ter_s_fighter_04_a_macro": "fight",
+  "ship_ter_s_fighter_04_b_macro": "fight",
+  "ship_ter_s_heavyfighter_01_a_macro": "fight",
+  "ship_ter_s_miner_solid_01_a_macro": "mine",
+  "ship_ter_s_scout_01_a_macro": "fight",
+  "ship_ter_s_scout_02_a_macro": "fight",
+  "ship_ter_s_trans_container_01_a_macro": "trade",
+  "ship_ter_s_xperimental_01_a_macro": "fight",
+  "ship_ter_xl_builder_01_a_macro": "build",
+  "ship_ter_xl_carrier_01_a_macro": "fight",
+  "ship_ter_xl_resupplier_01_a_macro": "auxiliary",
+  "ship_ter_xs_police_01_a_macro": "fight",
+  "ship_tfm_xl_carrier_01_a_macro": "fight",
+  "ship_tfm_xl_carrier_02_a_macro": "fight",
+  "ship_tfm_xl_carrier_02_b_macro": "fight",
+  "ship_xen_l_terraformer_01_a_macro": "fight",
+  "ship_xen_m_corvette_01_a_macro": "fight",
+  "ship_xen_m_corvette_02_a_macro": "fight",
+  "ship_xen_m_fighter_01_a_macro": "fight",
+  "ship_xen_m_miner_01_a_macro": "mine",
+  "ship_xen_m_miner_solid_01_a_macro": "mine",
+  "ship_xen_s_fighter_01_a_macro": "fight",
+  "ship_xen_s_fighter_02_a_macro": "fight",
+  "ship_xen_s_heavyfighter_01_a_macro": "fight",
+  "ship_xen_s_scout_01_a_macro": "fight",
+  "ship_xen_xl_carrier_01_a_macro": "fight",
+  "ship_xen_xl_destroyer_01_a_macro": "fight",
+  "ship_xen_xl_mothership_01_a_macro": "fight",
+  "ship_yak_m_corvette_01_a_macro": "fight",
+  "ship_yak_s_fighter_01_a_macro": "fight"
+ },
+ "uses": {
+  "advancedcomposites": [
+   "station modules",
+   "ship equipment",
+   "Antimatter Converters",
+   "Missile Components"
+  ],
+  "advancedelectronics": [
+   "ship equipment"
+  ],
+  "antimattercells": [
+   "Engine Parts",
+   "Claytronics"
+  ],
+  "antimatterconverters": [
+   "ship equipment"
+  ],
+  "bogas": [
+   "BoFu"
+  ],
+  "claytronics": [
+   "station modules",
+   "ship equipment"
+  ],
+  "computronicsubstrate": [
+   "ship hulls",
+   "station modules",
+   "ship equipment"
+  ],
+  "dronecomponents": [
+   "ship equipment"
+  ],
+  "engineparts": [
+   "ship equipment",
+   "Drone Components"
+  ],
+  "fieldcoils": [
+   "ship equipment"
+  ],
+  "graphene": [
+   "Plasma Conductors",
+   "Quantum Tubes",
+   "Advanced Composites",
+   "Hull Parts"
+  ],
+  "helium": [
+   "Superfluid Coolant",
+   "Metallic Microlattice",
+   "Stimulants"
+  ],
+  "hullparts": [
+   "ship hulls",
+   "station modules",
+   "ship equipment",
+   "Missile Components"
+  ],
+  "hydrogen": [
+   "Antimatter Cells",
+   "Computronic Substrate"
+  ],
+  "ice": [
+   "Water",
+   "Protein Paste"
+  ],
+  "khaakscrapmetal": [
+   "Allographyne"
+  ],
+  "majasnails": [
+   "Maja Dust",
+   "Soja Husk"
+  ],
+  "meat": [
+   "Food Rations"
+  ],
+  "metallicmicrolattice": [
+   "ship hulls",
+   "ship equipment",
+   "Silicon Carbide"
+  ],
+  "methane": [
+   "Graphene",
+   "Protein Paste",
+   "Silicon Carbide"
+  ],
+  "microchips": [
+   "Advanced Electronics",
+   "Antimatter Converters",
+   "Turret Components",
+   "Claytronics"
+  ],
+  "missilecomponents": [
+   "ship equipment"
+  ],
+  "nividium": [
+   "Allographyne"
+  ],
+  "ore": [
+   "ship hulls",
+   "station modules",
+   "ship equipment",
+   "Refined Metals"
+  ],
+  "plankton": [
+   "BoFu"
+  ],
+  "plasmaconductors": [
+   "station modules",
+   "Field Coils",
+   "Shield Components",
+   "Weapon Components"
+  ],
+  "proteinpaste": [
+   "Terran MRE"
+  ],
+  "quantumtubes": [
+   "Advanced Electronics",
+   "Field Coils",
+   "Shield Components",
+   "Turret Components"
+  ],
+  "rawkhaakscrap": [
+   "Allographyne Fragments"
+  ],
+  "rawscrap": [
+   "Scrap Metal"
+  ],
+  "refinedmetals": [
+   "Advanced Composites",
+   "Engine Parts",
+   "Scanning Arrays",
+   "Hull Parts"
+  ],
+  "scanningarrays": [
+   "ship equipment",
+   "Turret Components",
+   "Drone Components"
+  ],
+  "scrapmetal": [
+   "Claytronics",
+   "Computronic Substrate",
+   "Hull Parts",
+   "Silicon Carbide"
+  ],
+  "shieldcomponents": [
+   "ship equipment"
+  ],
+  "silicon": [
+   "ship hulls",
+   "station modules",
+   "ship equipment",
+   "Silicon Wafers"
+  ],
+  "siliconcarbide": [
+   "station modules",
+   "ship equipment"
+  ],
+  "siliconwafers": [
+   "Microchips",
+   "Smart Chips",
+   "Scanning Arrays"
+  ],
+  "smartchips": [
+   "ship equipment"
+  ],
+  "sojabeans": [
+   "Soja Husk",
+   "Medical Supplies"
+  ],
+  "spices": [
+   "Maja Dust",
+   "Spaceweed",
+   "Food Rations",
+   "Nostrop Oil"
+  ],
+  "sunriseflowers": [
+   "Nostrop Oil",
+   "Medical Supplies"
+  ],
+  "superfluidcoolant": [
+   "Plasma Conductors",
+   "Quantum Tubes"
+  ],
+  "swampplant": [
+   "Spaceweed"
+  ],
+  "teladianium": [
+   "Advanced Composites",
+   "Engine Parts",
+   "Scanning Arrays",
+   "Hull Parts"
+  ],
+  "turretcomponents": [
+   "ship equipment"
+  ],
+  "weaponcomponents": [
+   "ship equipment"
+  ],
+  "wheat": [
+   "Spacefuel",
+   "Food Rations",
+   "Medical Supplies"
+  ]
+ },
+ "near": {
+  "Grand Exchange I": [
+   "Black Hole Sun IV",
+   "Black Hole Sun V",
+   "Eighteen Billion",
+   "Grand Exchange III",
+   "Grand Exchange IV",
+   "Nopileos' Fortune II",
+   "Nopileos' Fortune VI",
+   "Path to Profit"
+  ],
+  "Grand Exchange III": [
+   "Black Hole Sun IV",
+   "Black Hole Sun V",
+   "Eighteen Billion",
+   "Grand Exchange I",
+   "Grand Exchange IV",
+   "Nopileos' Fortune II",
+   "Nopileos' Fortune VI",
+   "Path to Profit"
+  ],
+  "Grand Exchange IV": [
+   "Black Hole Sun IV",
+   "Black Hole Sun V",
+   "Eighteen Billion",
+   "Grand Exchange I",
+   "Grand Exchange III",
+   "Nopileos' Fortune II",
+   "Nopileos' Fortune VI",
+   "Path to Profit"
+  ],
+  "Eighteen Billion": [
+   "Grand Exchange I",
+   "Grand Exchange III",
+   "Grand Exchange IV",
+   "Memory of Profit IX",
+   "Silent Witness I",
+   "Windfall I Union Summit"
+  ],
+  "Memory of Profit IX": [
+   "Bright Promise",
+   "Eighteen Billion",
+   "Memory of Profit X"
+  ],
+  "Nopileos' Fortune II": [
+   "Grand Exchange I",
+   "Grand Exchange III",
+   "Grand Exchange IV",
+   "Nopileos' Fortune VI",
+   "Pious Mists II"
+  ],
+  "Nopileos' Fortune VI": [
+   "Grand Exchange I",
+   "Grand Exchange III",
+   "Grand Exchange IV",
+   "Nopileos' Fortune II",
+   "Pious Mists II"
+  ],
+  "Path to Profit": [
+   "Grand Exchange I",
+   "Grand Exchange III",
+   "Grand Exchange IV",
+   "Void of Opportunity"
+  ],
+  "Black Hole Sun IV": [
+   "Black Hole Sun V",
+   "Grand Exchange I",
+   "Grand Exchange III",
+   "Grand Exchange IV",
+   "Second Contact II Flashpoint",
+   "Void of Opportunity",
+   "Windfall IV Aurora's Dream"
+  ],
+  "Black Hole Sun V": [
+   "Black Hole Sun IV",
+   "Grand Exchange I",
+   "Grand Exchange III",
+   "Grand Exchange IV",
+   "Second Contact II Flashpoint",
+   "Void of Opportunity",
+   "Windfall IV Aurora's Dream"
+  ],
+  "The Reach": [
+   "Argon Prime"
+  ],
+  "Silent Witness I": [
+   "Eighteen Billion",
+   "Hatikvah's Choice I",
+   "Hatikvah's Choice III",
+   "President's End",
+   "Profit Center Alpha",
+   "Silent Witness XI",
+   "Windfall I Union Summit"
+  ],
+  "Bright Promise": [
+   "Ianamus Zura IV",
+   "Ianamus Zura VII",
+   "Memory of Profit IX",
+   "Profit Center Alpha",
+   "Trinity Sanctum III"
+  ],
+  "Asteroid Belt": [
+   "Getsu Fune",
+   "Jupiter",
+   "Mars"
+  ],
+  "Mars": [
+   "Asteroid Belt",
+   "Venus"
+  ],
+  "Venus": [
+   "Earth",
+   "Mars",
+   "Mercury",
+   "The Moon"
+  ],
+  "Earth": [
+   "The Moon",
+   "Venus"
+  ],
+  "The Moon": [
+   "Earth",
+   "Venus"
+  ],
+  "Mercury": [
+   "Venus"
+  ],
+  "Jupiter": [
+   "Asteroid Belt",
+   "Saturn 1",
+   "Saturn 2",
+   "Titan"
+  ],
+  "Saturn 1": [
+   "Jupiter",
+   "Saturn 2",
+   "Titan",
+   "Uranus"
+  ],
+  "Titan": [
+   "Jupiter",
+   "Saturn 1",
+   "Saturn 2",
+   "Uranus"
+  ],
+  "Saturn 2": [
+   "Jupiter",
+   "Saturn 1",
+   "Titan",
+   "Uranus"
+  ],
+  "Uranus": [
+   "Neptune",
+   "Saturn 1",
+   "Saturn 2",
+   "Titan"
+  ],
+  "Unholy Retribution": [
+   "Pious Mists II",
+   "Trinity Sanctum III"
+  ],
+  "Neptune": [
+   "Brennan's Triumph",
+   "Pluto",
+   "Uranus"
+  ],
+  "Pluto": [
+   "Neptune",
+   "Oort Cloud"
+  ],
+  "Savage Spur I": [
+   "Getsu Fune",
+   "Matrix #79B",
+   "Savage Spur II"
+  ],
+  "Savage Spur II": [
+   "Getsu Fune",
+   "Matrix #79B",
+   "Savage Spur I"
+  ],
+  "Segaris": [
+   "Antigone Memorial",
+   "Gaian Prophecy"
+  ],
+  "Gaian Prophecy": [
+   "Brennan's Triumph",
+   "Segaris"
+  ],
+  "Brennan's Triumph": [
+   "Circle of Deceit",
+   "Gaian Prophecy",
+   "Neptune"
+  ],
+  "Oort Cloud": [
+   "Pluto"
+  ],
+  "Pontifex's Claim": [
+   "Holy Vision",
+   "Pious Mists II"
+  ],
+  "True Sight": [
+   "Holy Vision",
+   "Second Contact II Flashpoint"
+  ],
+  "Second Contact II Flashpoint": [
+   "Argon Prime",
+   "Black Hole Sun IV",
+   "Black Hole Sun V",
+   "Second Contact VII",
+   "The Void",
+   "True Sight"
+  ],
+  "Argon Prime": [
+   "Hatikvah's Choice I",
+   "Hatikvah's Choice III",
+   "Hatikvah's Faith",
+   "Second Contact II Flashpoint",
+   "The Reach"
+  ],
+  "Ianamus Zura IV": [
+   "Bright Promise",
+   "Ianamus Zura VII",
+   "Matrix #451",
+   "Mitsuno's Revelation",
+   "Thuruk's Demise II First Impact",
+   "Thuruk's Demise III"
+  ],
+  "Ianamus Zura VII": [
+   "Bright Promise",
+   "Ianamus Zura IV",
+   "Matrix #451",
+   "Mitsuno's Revelation",
+   "Thuruk's Demise II First Impact",
+   "Thuruk's Demise III"
+  ],
+  "Matrix #451": [
+   "Family Tkr",
+   "Ianamus Zura IV",
+   "Ianamus Zura VII",
+   "Matrix #9"
+  ],
+  "Matrix #9": [
+   "Fires of Defeat",
+   "Matrix #451"
+  ],
+  "Trinity Sanctum III": [
+   "Bright Promise",
+   "Hewa's Twin I",
+   "Hewa's Twin II",
+   "Trinity Sanctum VII",
+   "Unholy Retribution"
+  ],
+  "Hewa's Twin I": [
+   "Company Regard",
+   "Hewa's Twin II",
+   "Hewa's Twin III",
+   "Hewa's Twin IV The Cove",
+   "Trinity Sanctum III"
+  ],
+  "Hewa's Twin II": [
+   "Company Regard",
+   "Hewa's Twin I",
+   "Hewa's Twin III",
+   "Hewa's Twin IV The Cove",
+   "Trinity Sanctum III"
+  ],
+  "Company Regard": [
+   "Hewa's Twin I",
+   "Hewa's Twin II",
+   "Scale Plate Green I",
+   "Scale Plate Green VII",
+   "Turquoise Sea IX",
+   "Turquoise Sea X"
+  ],
+  "Scale Plate Green I": [
+   "Company Regard",
+   "Scale Plate Green VII",
+   "Turquoise Sea IX",
+   "Turquoise Sea X"
+  ],
+  "Scale Plate Green VII": [
+   "Company Regard",
+   "Scale Plate Green I",
+   "Turquoise Sea IX",
+   "Turquoise Sea X"
+  ],
+  "Pious Mists II": [
+   "Nopileos' Fortune II",
+   "Nopileos' Fortune VI",
+   "Pious Mists IV",
+   "Pious Mists XI",
+   "Pontifex's Claim",
+   "Sacred Relic",
+   "Unholy Retribution"
+  ],
+  "Sacred Relic": [
+   "Cardinal's Domain",
+   "Pious Mists II"
+  ],
+  "Holy Vision": [
+   "Cardinal's Redress",
+   "Faulty Logic I",
+   "Faulty Logic VII",
+   "Pontifex's Claim",
+   "True Sight",
+   "Void of Opportunity"
+  ],
+  "Faulty Logic I": [
+   "Atiya's Misfortune I",
+   "Atiya's Misfortune III",
+   "Faulty Logic VII",
+   "Holy Vision"
+  ],
+  "Faulty Logic VII": [
+   "Atiya's Misfortune I",
+   "Atiya's Misfortune III",
+   "Faulty Logic I",
+   "Holy Vision"
+  ],
+  "Atiya's Misfortune I": [
+   "Atiya's Misfortune III",
+   "Faulty Logic I",
+   "Faulty Logic VII",
+   "Frontier Edge",
+   "Mists of Artemis"
+  ],
+  "Atiya's Misfortune III": [
+   "Atiya's Misfortune I",
+   "Faulty Logic I",
+   "Faulty Logic VII",
+   "Frontier Edge",
+   "Mists of Artemis"
+  ],
+  "The Void": [
+   "Antigone Memorial",
+   "Frontier Edge",
+   "Getsu Fune",
+   "Second Contact II Flashpoint"
+  ],
+  "Antigone Memorial": [
+   "Segaris",
+   "The Void"
+  ],
+  "Hatikvah's Choice I": [
+   "Argon Prime",
+   "Hatikvah's Choice III",
+   "Morning Star III",
+   "Silent Witness I",
+   "Tharka's Cascade XV",
+   "Tharka's Cascade XVII"
+  ],
+  "Hatikvah's Choice III": [
+   "Argon Prime",
+   "Hatikvah's Choice I",
+   "Morning Star III",
+   "Silent Witness I",
+   "Tharka's Cascade XV",
+   "Tharka's Cascade XVII"
+  ],
+  "Morning Star III": [
+   "Hatikvah's Choice I",
+   "Hatikvah's Choice III",
+   "Heretic's End",
+   "Morning Star IV"
+  ],
+  "Heretic's End": [
+   "Morning Star III",
+   "Watchful Gaze",
+   "Wretched Skies V Family Phi"
+  ],
+  "Tharka's Cascade XV": [
+   "Family Zhin",
+   "Hatikvah's Choice I",
+   "Hatikvah's Choice III",
+   "Matrix #101",
+   "Matrix #79B",
+   "Tharka's Cascade XVII"
+  ],
+  "Tharka's Cascade XVII": [
+   "Family Zhin",
+   "Hatikvah's Choice I",
+   "Hatikvah's Choice III",
+   "Matrix #101",
+   "Matrix #79B",
+   "Tharka's Cascade XV"
+  ],
+  "Matrix #79B": [
+   "Savage Spur I",
+   "Savage Spur II",
+   "Tharka's Cascade XV",
+   "Tharka's Cascade XVII"
+  ],
+  "Profit Center Alpha": [
+   "Bright Promise",
+   "Silent Witness I",
+   "Two Grand"
+  ],
+  "Lasting Vengeance": [
+   "Cardinal's Redress"
+  ],
+  "Cardinal's Redress": [
+   "Freedom's Reach",
+   "Holy Vision",
+   "Lasting Vengeance"
+  ],
+  "Pious Mists IV": [
+   "Pious Mists II",
+   "Pious Mists XI"
+  ],
+  "Pious Mists XI": [
+   "Pious Mists II",
+   "Pious Mists IV"
+  ],
+  "Memory of Profit X": [
+   "CEO's Doubt",
+   "Memory of Profit IX"
+  ],
+  "Wretched Skies IV Family Valka": [
+   "Family Zhin",
+   "Wretched Skies V Family Phi"
+  ],
+  "Family Zhin": [
+   "Family Kritt",
+   "Family Nhuut",
+   "Tharka's Cascade XV",
+   "Tharka's Cascade XVII",
+   "Wretched Skies IV Family Valka"
+  ],
+  "Family Kritt": [
+   "Family Zhin",
+   "Rhy's Defiance"
+  ],
+  "Wretched Skies V Family Phi": [
+   "Heretic's End",
+   "Wretched Skies IV Family Valka",
+   "Wretched Skies X"
+  ],
+  "Zyarth's Dominion I": [
+   "Family Nhuut",
+   "Matrix #598",
+   "Zyarth's Dominion X"
+  ],
+  "Zyarth's Dominion IV": [
+   "Open Market",
+   "Zyarth's Dominion X"
+  ],
+  "Zyarth's Dominion X": [
+   "Eleventh Hour",
+   "Zyarth's Dominion I",
+   "Zyarth's Dominion IV"
+  ],
+  "Family Tkr": [
+   "Fires of Defeat",
+   "Matrix #451",
+   "Tharka's Ravine XXIV",
+   "Thuruk's Demise II First Impact",
+   "Thuruk's Demise III"
+  ],
+  "Thuruk's Demise III": [
+   "Family Tkr",
+   "Ianamus Zura IV",
+   "Ianamus Zura VII",
+   "Thuruk's Demise II First Impact"
+  ],
+  "Thuruk's Demise II First Impact": [
+   "Family Tkr",
+   "Ianamus Zura IV",
+   "Ianamus Zura VII",
+   "Thuruk's Demise III"
+  ],
+  "Tharka's Ravine XXIV": [
+   "Family Tkr",
+   "Fires of Defeat",
+   "Tharka's Ravine XVI"
+  ],
+  "Second Contact VII": [
+   "Second Contact II Flashpoint",
+   "Second Contact XI"
+  ],
+  "Tharka's Ravine XVI": [
+   "Heart of Acrimony II",
+   "Tharka's Ravine VIII",
+   "Tharka's Ravine XXIV"
+  ],
+  "Heart of Acrimony II": [
+   "Heart of Acrimony I The Boneyard",
+   "Tharka's Ravine XVI"
+  ],
+  "Tharka's Ravine VIII": [
+   "Tharka's Ravine IV Tharka's Fall",
+   "Tharka's Ravine XVI"
+  ],
+  "Tharka's Ravine IV Tharka's Fall": [
+   "Tharka's Ravine VIII"
+  ],
+  "Rhy's Defiance": [
+   "Family Kritt",
+   "Matrix #598"
+  ],
+  "Matrix #598": [
+   "Rhy's Defiance",
+   "Zyarth's Dominion I"
+  ],
+  "Guiding Star V": [
+   "Eleventh Hour",
+   "Guiding Star VII",
+   "Two Grand"
+  ],
+  "Guiding Star VII": [
+   "Eleventh Hour",
+   "Guiding Star V",
+   "Two Grand"
+  ],
+  "Eleventh Hour": [
+   "Guiding Star V",
+   "Guiding Star VII",
+   "Zyarth's Dominion X"
+  ],
+  "Family Nhuut": [
+   "Family Zhin",
+   "Open Market",
+   "Zyarth's Dominion I"
+  ],
+  "Open Market": [
+   "Family Nhuut",
+   "Two Grand",
+   "Zyarth's Dominion IV"
+  ],
+  "Second Contact XI": [
+   "Second Contact VII"
+  ],
+  "Two Grand": [
+   "Fires of Defeat",
+   "Guiding Star V",
+   "Guiding Star VII",
+   "Open Market",
+   "Profit Center Alpha"
+  ],
+  "Fires of Defeat": [
+   "Family Tkr",
+   "Matrix #9",
+   "Tharka's Ravine XXIV",
+   "Two Grand"
+  ],
+  "Wretched Skies X": [
+   "Litany of Fury IX",
+   "Litany of Fury XII",
+   "Wretched Skies V Family Phi"
+  ],
+  "Litany of Fury IX": [
+   "Emperor's Pride IV",
+   "Emperor's Pride VI",
+   "Litany of Fury XII",
+   "Wretched Skies X"
+  ],
+  "Litany of Fury XII": [
+   "Emperor's Pride IV",
+   "Emperor's Pride VI",
+   "Litany of Fury IX",
+   "Wretched Skies X"
+  ],
+  "Emperor's Pride IV": [
+   "Emperor's Pride VI",
+   "Litany of Fury IX",
+   "Litany of Fury XII"
+  ],
+  "Emperor's Pride VI": [
+   "Emperor's Pride IV",
+   "Litany of Fury IX",
+   "Litany of Fury XII"
+  ],
+  "Heart of Acrimony I The Boneyard": [
+   "Heart of Acrimony II"
+  ],
+  "Hewa's Twin III": [
+   "Hewa's Twin I",
+   "Hewa's Twin II",
+   "Hewa's Twin IV The Cove",
+   "Hewa's Twin V"
+  ],
+  "Hewa's Twin IV The Cove": [
+   "Hewa's Twin I",
+   "Hewa's Twin II",
+   "Hewa's Twin III",
+   "Hewa's Twin V"
+  ],
+  "Hewa's Twin V": [
+   "Hewa's Twin III",
+   "Hewa's Twin IV The Cove"
+  ],
+  "Silent Witness XI": [
+   "Silent Witness I",
+   "Silent Witness XII"
+  ],
+  "Silent Witness XII": [
+   "Silent Witness XI"
+  ],
+  "Morning Star IV": [
+   "Morning Star III"
+  ],
+  "Trinity Sanctum VII": [
+   "Trinity Sanctum III"
+  ],
+  "Getsu Fune": [
+   "Asteroid Belt",
+   "Ocean of Fantasy",
+   "Savage Spur I",
+   "Savage Spur II",
+   "The Void"
+  ],
+  "Frontier Edge": [
+   "Atiya's Misfortune I",
+   "Atiya's Misfortune III",
+   "Ore Belt",
+   "The Void"
+  ],
+  "Avarice I": [
+   "Avarice IV",
+   "Avarice V Dead End",
+   "Windfall III The Hoard"
+  ],
+  "Avarice V Dead End": [
+   "Avarice I",
+   "Avarice IV",
+   "Windfall III The Hoard"
+  ],
+  "Avarice IV": [
+   "Avarice I",
+   "Avarice V Dead End",
+   "Windfall III The Hoard"
+  ],
+  "Windfall I Union Summit": [
+   "Eighteen Billion",
+   "Silent Witness I",
+   "Windfall III The Hoard"
+  ],
+  "Windfall III The Hoard": [
+   "Avarice I",
+   "Avarice IV",
+   "Avarice V Dead End",
+   "Windfall I Union Summit",
+   "Windfall IV Aurora's Dream"
+  ],
+  "Windfall IV Aurora's Dream": [
+   "Black Hole Sun IV",
+   "Black Hole Sun V",
+   "Windfall III The Hoard"
+  ],
+  "Turquoise Sea IX": [
+   "Company Regard",
+   "Scale Plate Green I",
+   "Scale Plate Green VII",
+   "Turquoise Sea X"
+  ],
+  "Turquoise Sea X": [
+   "Company Regard",
+   "Scale Plate Green I",
+   "Scale Plate Green VII",
+   "Turquoise Sea IX"
+  ],
+  "Watchful Gaze": [
+   "Barren Shores",
+   "Heretic's End"
+  ],
+  "Barren Shores": [
+   "Great Reef",
+   "Watchful Gaze"
+  ],
+  "Great Reef": [
+   "Barren Shores",
+   "Ocean of Fantasy",
+   "Sanctuary of Darkness"
+  ],
+  "Ocean of Fantasy": [
+   "Getsu Fune",
+   "Great Reef"
+  ],
+  "Sanctuary of Darkness": [
+   "Great Reef",
+   "Kingdom End I",
+   "Reflected Stars",
+   "Towering Wave"
+  ],
+  "Kingdom End I": [
+   "Reflected Stars",
+   "Rolk's Demise",
+   "Sanctuary of Darkness",
+   "Towering Wave"
+  ],
+  "Reflected Stars": [
+   "Kingdom End I",
+   "Rolk's Demise",
+   "Sanctuary of Darkness",
+   "Towering Wave"
+  ],
+  "Towering Wave": [
+   "Kingdom End I",
+   "Reflected Stars",
+   "Rolk's Demise",
+   "Sanctuary of Darkness"
+  ],
+  "Rolk's Demise": [
+   "Atreus' Clouds",
+   "Kingdom End I",
+   "Menelaus' Oasis",
+   "Reflected Stars",
+   "Towering Wave"
+  ],
+  "Atreus' Clouds": [
+   "Adventure's Promise",
+   "Menelaus' Oasis",
+   "Rolk's Demise"
+  ],
+  "Menelaus' Oasis": [
+   "Atreus' Clouds",
+   "Rolk's Demise"
+  ],
+  "Mitsuno's Revelation": [
+   "Ianamus Zura IV",
+   "Ianamus Zura VII",
+   "Mitsuno's Defiance"
+  ],
+  "Mitsuno's Defiance": [
+   "Mitsuno's Revelation",
+   "Mitsuno's Sacrifice"
+  ],
+  "Mitsuno's Sacrifice": [
+   "Mitsuno's Defiance"
+  ],
+  "President's End": [
+   "Silent Witness I"
+  ],
+  "Nopileos' Memorial": [
+   "Hatikvah's Faith"
+  ],
+  "Hatikvah's Faith": [
+   "Argon Prime",
+   "Nopileos' Memorial"
+  ],
+  "Matrix #101": [
+   "Tharka's Cascade XV",
+   "Tharka's Cascade XVII"
+  ],
+  "Cardinal's Domain": [
+   "Moo-Kye's Revenge",
+   "Sacred Relic",
+   "Tempting Fumes"
+  ],
+  "Moo-Kye's Revenge": [
+   "Cardinal's Domain",
+   "Mi Ton's Refuge"
+  ],
+  "Mi Ton's Refuge": [
+   "Loomanckstrat's Legacy",
+   "Moo-Kye's Revenge"
+  ],
+  "Loomanckstrat's Legacy": [
+   "CEO's Doubt",
+   "Mi Ton's Refuge"
+  ],
+  "CEO's Doubt": [
+   "Loomanckstrat's Legacy",
+   "Memory of Profit X"
+  ],
+  "Freedom's Reach": [
+   "Cardinal's Redress"
+  ],
+  "Mists of Artemis": [
+   "Atiya's Misfortune I",
+   "Atiya's Misfortune III"
+  ],
+  "Ore Belt": [
+   "Adventure's Promise",
+   "Frontier Edge",
+   "Sanctum Verge",
+   "Third Redemption"
+  ],
+  "Adventure's Promise": [
+   "Atreus' Clouds",
+   "Ore Belt"
+  ],
+  "Sanctum Verge": [
+   "Circle of Deceit",
+   "Ore Belt",
+   "Tempting Fumes"
+  ],
+  "Tempting Fumes": [
+   "Cardinal's Domain",
+   "Sanctum Verge"
+  ],
+  "Circle of Deceit": [
+   "Brennan's Triumph",
+   "Sanctum Verge"
+  ],
+  "Void of Opportunity": [
+   "Black Hole Sun IV",
+   "Black Hole Sun V",
+   "Holy Vision",
+   "Path to Profit",
+   "Scarlet Star"
+  ],
+  "Third Redemption": [
+   "Ore Belt"
+  ],
+  "Scarlet Star": [
+   "Void of Opportunity"
+  ]
+ }
+}

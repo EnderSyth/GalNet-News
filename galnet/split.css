@@ -1,0 +1,16 @@
+/* The line between two sections. It takes no space, so the layout is the same without it. */
+.split{position:relative;z-index:4;flex:none;height:0;outline:0;cursor:row-resize;touch-action:none;user-select:none}
+/* Nothing to resize while the next section is empty. */
+.split:has(+[hidden]){display:none}
+.split::before{content:"";position:absolute;inset:-5px 0}
+.split::after{content:"";position:absolute;left:50%;top:1px;width:2.5rem;height:3px;translate:-50% 0;border-radius:2px;background:#40536b;pointer-events:none}
+.split:is(:hover,:focus-visible,.moving)::after{width:100%;background:#8fb4de}
+.split.column{width:0;height:auto;cursor:col-resize}
+/* The section on the left keeps its scrollbar. */
+.split.column::before{inset:0 -8px 0 -2px}
+.split.column::after{left:-2px;top:50%;width:3px;height:2.5rem;translate:0 -50%}
+.split.column:is(:hover,:focus-visible,.moving)::after{width:3px;height:100%}
+@media(pointer:coarse){
+  .split::before{inset:-14px 0}
+  .split.column::before{inset:0 -14px}
+}

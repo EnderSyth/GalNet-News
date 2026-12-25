@@ -1,0 +1,4 @@
+# Keep mod files byte-for-byte: .cat files record sizes and hashes
+mods/** -text
+*.cat binary
+*.dat binary

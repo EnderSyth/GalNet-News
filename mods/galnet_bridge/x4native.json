@@ -1,0 +1,8 @@
+{
+    "library": "native\\galnet_bridge.dll",
+    "min_api_version": 1,
+    "settings": [
+        { "id": "debug", "name": "Debug logging", "type": "toggle", "default": false },
+        { "id": "lan", "name": "Phone and tablet access (restart X4, Windows will ask to allow it)", "type": "toggle", "default": false }
+    ]
+}

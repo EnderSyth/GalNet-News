@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GalNet · Galaxy News &amp; Diplomatic Broadcast</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="split.css">
+  <link rel="stylesheet" href="risk.css">
+  <link rel="stylesheet" href="invasions.css">
+  <link rel="stylesheet" href="pages.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <div id="newsView">
+  <header>
+    <div class="brand">
+      <h1><img src="/galnet-news.svg" width="322" height="80" alt="GalNet News"></h1>
+      <span id="source" role="status"></span>
+      <time id="time" title="Game time"></time>
+    </div>
+    <div class="channelBar">
+      <nav id="channels" aria-label="Channel and sectors held"></nav>
+      <button id="directory" title="Find any faction"><svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="7.500" cy="7.500" r="5"/><path d="m11.500 11.500 5 5"/></svg>Factions</button>
+    </div>
+  </header>
+  <main>
+    <section class="news" aria-label="Reports, combat and trade">
+      <div id="sections">
+        <div id="chapters" role="group" aria-label="Section"></div>
+        <select id="hours" aria-label="Time range in game time">
+          <option value="1">1 hour</option>
+          <option value="2" selected>2 hours</option>
+          <option value="4">4 hours</option>
+          <option value="8">8 hours</option>
+        </select>
+      </div>
+      <article id="lead" aria-live="polite"></article>
+      <div class="split" data-size="lead" data-column="flat" data-label="Resize the story"></div>
+      <div id="tools">
+        <div id="views" role="group" aria-label="Reports to show"></div>
+        <h2 id="sector" hidden></h2>
+        <div id="layers" role="group" aria-label="Page" hidden></div>
+        <button id="returnLosses" class="link" hidden></button>
+        <button id="stepBack" class="link" hidden></button>
+      </div>
+      <div id="filters" role="group" aria-label="Active filters" hidden></div>
+      <div class="scroller">
+        <div id="list"></div>
+        <section id="losses" aria-label="Recorded losses" hidden>
+          <div id="lossSummary"></div>
+          <div class="lossControls">
+            <div id="lossMode" role="group" aria-label="Loss chart"></div>
+            <div id="metrics" role="group" aria-label="Rank factions by"></div>
+          </div>
+          <div class="lossKey">
+            <span id="lossGuide">Losses by faction</span>
+            <select id="split" aria-label="Split bars by">
+              <option value="sector">By sector</option>
+              <option value="attacker">By attacker</option>
+              <option value="hull">By class</option>
+            </select>
+          </div>
+          <div id="lossChart"></div>
+          <div class="split" data-size="stories" data-end data-label="Resize the reports"></div>
+          <h3 id="lossHead">Top reports by value lost</h3>
+          <div id="lossStories"></div>
+        </section>
+        <section id="page" hidden>
+          <div id="pageSummary"></div>
+          <div id="pageControls" class="riskControls">
+            <div id="pageViews" role="group" aria-label="Views"></div>
+            <select id="pageRank" aria-label="Rank economies"></select>
+            <input id="pageSearch" type="search" autocomplete="off" spellcheck="false" hidden>
+            <button id="pageMenus" class="link" aria-controls="tradeFilters" hidden>Filters</button>
+          </div>
+          <div id="tradeFilters" role="group" aria-label="Narrow the list" hidden>
+            <select id="tradeOwner" aria-label="Station operator"></select>
+            <select id="tradeSector" aria-label="Sector"></select>
+            <select id="tradeCredits" aria-label="Estimated value"></select>
+            <select id="tradeUnits" aria-label="Units missing"></select>
+            <select id="tradeCalm" aria-label="Risk at the destination"></select>
+          </div>
+          <div id="pageList"></div>
+        </section>
+        <section id="risk" aria-label="Trade risk" hidden>
+          <div id="riskSummary"></div>
+          <div class="riskControls">
+            <div id="riskViews" role="group" aria-label="Trade risk views"></div>
+            <select id="riskRank" aria-label="Rank sectors"></select>
+          </div>
+          <div id="riskList"></div>
+          <div class="split" data-size="stories" data-end data-label="Resize the reports"></div>
+          <h3 id="riskHead">Trade warnings</h3>
+          <div id="riskStories"></div>
+        </section>
+        <section id="plans" aria-label="Invasions" hidden>
+          <div id="planSummary"></div>
+          <div class="riskControls"><div id="planViews" role="group" aria-label="Invasion views"></div></div>
+          <div id="planList"></div>
+          <div class="split" data-size="stories" data-end data-label="Resize the reports"></div>
+          <h3 id="planHead">Invasion reports</h3>
+          <div id="planStories"></div>
+        </section>
+      </div>
+    </section>
+    <div class="split" data-size="news" data-column="wide" data-label="Resize the news column"></div>
+    <section class="galaxy" aria-label="Galaxy">
+      <div id="frame"><div id="map"></div><div id="legend" hidden></div></div>
+      <div class="mapbar">
+        <p id="readout"></p>
+        <button id="intel" class="link" hidden></button>
+        <button id="showLegend" class="link" aria-controls="legend">Legend</button>
+        <button id="fold" class="link" aria-controls="band"></button>
+        <a id="openMap" href="/map"><svg width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5"/></svg>Open full map</a>
+      </div>
+      <div class="split" data-size="band" data-end data-label="Resize relations and your situation"></div>
+      <div id="band" class="band">
+        <section class="relations" aria-label="Relations">
+          <div id="roof"></div>
+          <div>
+            <div class="tabline"><div id="tabs" role="group" aria-label="Faction view"></div><div id="sides" role="group" aria-label="Factions in this story"></div></div>
+            <div class="relationLine"><h2 id="relation" aria-live="polite"></h2><button id="relationProfile" class="link" hidden>Profile</button></div>
+            <dl id="stances"></dl>
+            <div id="footing" hidden></div>
+          </div>
+        </section>
+        <div class="split" data-size="you" data-column="wide" data-end data-label="Resize your situation"></div>
+        <section id="you" aria-label="Your situation"></section>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <h2>On the wire</h2>
+    <button id="wire"></button>
+    <button id="next" aria-label="Next wire report"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 3 6 6-6 6"/></svg></button>
+    <span id="edition"></span>
+  </footer>
+  </div>
+</body>
+</html>

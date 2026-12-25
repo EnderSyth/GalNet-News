@@ -1,0 +1,11 @@
+# Unpacked game files belong to Egosoft. Recreate them with tools/Extract-Reference.ps1
+reference/
+# Copies of installed mods made by tools/Deploy-Mod.ps1
+backups/
+# Builds
+build/
+external/
+mods/*/native/
+mods/*/companion/
+__pycache__/
+galnet/data/

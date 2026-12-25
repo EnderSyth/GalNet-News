@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="GalNetMap" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <!-- Sends what the player's own map shows, in sections that the companion replaces whole:
+         player    where the player is
+         own       every ship of the player
+         contacts  other ships currently visible to the player
+         stations  stations known to the player, and the player's satellites, beacons and probes
+         space     sectors and gates known to the player
+       A message is "section|flags|rows". Flag b starts a section and e completes it. Rows are lines, and
+       the name comes last in a row because players can type anything there. Positions are in units of 100 m.
+       Every message crosses from the script through Lua to the bridge, so rows are sent in batches. -->
+  <cues>
+    <cue name="Map">
+      <actions>
+        <set_value name="$Ships" exact="[]"/>
+        <set_value name="$Posts" exact="[]"/>
+        <set_value name="$Sectors" exact="[]"/>
+        <set_value name="$Section" exact="''"/>
+        <set_value name="$Surveying" exact="false"/>
+        <set_value name="$NextPlayer" exact="0s"/>
+        <set_value name="$NextShips" exact="0s"/>
+        <set_value name="$NextSurvey" exact="0s"/>
+        <set_value name="$Samples" exact="0"/>
+        <set_value name="$NextTrial" exact="player.age + 20s"/>
+      </actions>
+      <cues>
+        <!-- After a load the bridge starts empty, so send every section again from the beginning. -->
+        <cue name="Restart" instantiate="true">
+          <conditions>
+            <event_universe_generated/>
+          </conditions>
+          <actions>
+            <set_value name="$Ships" exact="[]"/>
+            <set_value name="$Posts" exact="[]"/>
+            <set_value name="$Sectors" exact="[]"/>
+            <set_value name="$Section" exact="''"/>
+            <set_value name="$Surveying" exact="false"/>
+            <set_value name="$NextPlayer" exact="0s"/>
+            <set_value name="$NextShips" exact="0s"/>
+            <set_value name="$NextSurvey" exact="0s"/>
+            <!-- Optional profiling run only. Set to 90 for 30 interleaved trials per query,
+                 and turn on the bridge's debug logging. It ignores the trials otherwise. -->
+            <set_value name="$Samples" exact="0"/>
+            <set_value name="$NextTrial" exact="player.age + 20s"/>
+          </actions>
+        </cue>
+
+        <!-- One small piece of each survey per pass, so that no frame carries a whole galaxy. -->
+        <cue name="Scan" instantiate="true" checkinterval="100ms">
+          <actions>
+            <!-- No object data leaves this comparison. The bulk case measures lookup only,
+                 before the added cost of extracting visibility and serializing every hull. -->
+            <do_if value="$Samples gt 0 and player.age ge $NextTrial and not $Ships.count and $Section == '' and player.age lt $NextShips">
+              <set_value name="$NextTrial" exact="player.age + 1100ms"/>
+              <do_if value="$Samples % 3 == 0">
+                <set_value name="$Trial" exact="'control'"/>
+                <set_value name="$Candidates" exact="[]"/>
+              </do_if>
+              <do_elseif value="$Samples % 3 == 2">
+                <set_value name="$Trial" exact="'visible'"/>
+                <find_ship name="$Candidates" space="player.galaxy" multiple="true" isinliveview="true" trueowner="faction.player" negateownerfilter="true" masstraffic="false" docked="false" class="[class.ship_s, class.ship_m, class.ship_l, class.ship_xl]"/>
+              </do_elseif>
+              <do_else>
+                <set_value name="$Trial" exact="'bulk'"/>
+                <find_ship name="$Candidates" space="player.galaxy" multiple="true" trueowner="faction.player" negateownerfilter="true" masstraffic="false" docked="false" class="[class.ship_s, class.ship_m, class.ship_l, class.ship_xl]"/>
+              </do_else>
+              <raise_lua_event name="'galnet.map'" param="'probe|%s|%s'.[$Trial, $Candidates.count]"/>
+              <remove_value name="$Candidates"/>
+              <set_value name="$Samples" exact="$Samples - 1"/>
+            </do_if>
+            <do_if value="player.age ge $NextPlayer">
+              <set_value name="$NextPlayer" exact="player.age + 5s"/>
+              <set_value name="$Self" exact="if player.occupiedship then player.occupiedship else player.entity"/>
+              <do_if value="@player.sector.exists and @$Self.exists">
+                <set_value name="$At" exact="$Self.relativeposition.{player.sector}"/>
+                <raise_lua_event name="'galnet.map'" param="'player|be|%s|%s|%s|%s|%s'.[player.sector.macro.id, ($At.x / 100m)i, ($At.z / 100m)i, if player.occupiedship then $Self.idcode else '', if player.occupiedship then $Self.knownname else '']"/>
+              </do_if>
+              <do_else>
+                <raise_lua_event name="'galnet.map'" param="'player|be|'"/>
+              </do_else>
+            </do_if>
+
+            <!-- The GalNet census has totals, not positions. Ask X4 to filter other ships before
+                 returning any rows. This includes remote wingmen without a search per sensor. -->
+            <do_if value="$Section == '' and player.age ge $NextShips">
+              <set_value name="$NextShips" exact="player.age + 5s"/>
+              <set_value name="$Section" exact="'own'"/>
+              <raise_lua_event name="'galnet.map'" param="'own|b|'"/>
+              <find_ship_by_true_owner name="$Ships" faction="faction.player" space="player.galaxy" multiple="true" class="[class.ship_s, class.ship_m, class.ship_l, class.ship_xl]"/>
+            </do_if>
+            <do_elseif value="$Section == 'own' and not $Ships.count">
+              <raise_lua_event name="'galnet.map'" param="'own|e|'"/>
+              <set_value name="$Section" exact="'contacts'"/>
+              <raise_lua_event name="'galnet.map'" param="'contacts|b|'"/>
+              <find_ship name="$Ships" space="player.galaxy" multiple="true" isinliveview="true" trueowner="faction.player" negateownerfilter="true" masstraffic="false" docked="false" class="[class.ship_s, class.ship_m, class.ship_l, class.ship_xl]"/>
+            </do_elseif>
+            <do_elseif value="$Section == 'contacts' and not $Ships.count">
+              <raise_lua_event name="'galnet.map'" param="'contacts|e|'"/>
+              <set_value name="$Section" exact="''"/>
+            </do_elseif>
+
+            <do_if value="$Ships.count">
+              <set_value name="$Rows" exact="''"/>
+              <do_all exact="[30, $Ships.count].min">
+                <set_value name="$Ship" exact="$Ships.{$Ships.count}"/>
+                <remove_value name="$Ships.{$Ships.count}"/>
+                <do_if value="@$Ship.isoperational and @$Ship.sector.exists and (if $Section == 'own' then $Ship.trueowner == faction.player else $Ship.isinliveview and $Ship.trueowner != faction.player and not @$Ship.dock.exists)">
+                  <set_value name="$At" exact="$Ship.relativeposition.{$Ship.sector}"/>
+                  <set_value name="$Size" exact="if $Ship.isclass.ship_xl then 'xl' else if $Ship.isclass.ship_l then 'l' else if $Ship.isclass.ship_m then 'm' else 's'"/>
+                  <set_value name="$Role" exact="if $Ship.primarypurpose == purpose.trade then 'trade' else if $Ship.primarypurpose == purpose.mine then 'mine' else if $Ship.primarypurpose == purpose.fight then 'fight' else 'other'"/>
+                  <!-- Pack appearance into the role field so names can still contain pipes. -->
+                  <set_value name="$Stance" exact="if $Section == 'own' then 'own' else if $Ship.ishostileto.{faction.player} then 'hostile' else if $Ship.relationto.{faction.player} le -0.01 then 'enemy' else 'neutral'"/>
+                  <set_value name="$Yaw" exact="($Ship.relativerotation.{$Ship.sector}.yaw / 1deg)i"/>
+                  <set_value name="$Rows" exact="'%s%s|%s|%s:%s:%s:%s|%s|%s|%s|%s|%s|%s|%s\n'.[$Rows, $Ship.idcode, $Size, $Role, $Stance, $Yaw, @$Ship.macro.icon, if $Section == 'own' then 'player' else $Ship.owner.id, $Ship.sector.macro.id, ($At.x / 100m)i, ($At.z / 100m)i, if @$Ship.commander.exists then $Ship.commander.idcode else '', if @$Ship.dock.exists then 1 else 0, $Ship.knownname]"/>
+                </do_if>
+              </do_all>
+              <do_if value="$Rows != ''">
+                <raise_lua_event name="'galnet.map'" param="'%s||%s'.[$Section, $Rows]"/>
+              </do_if>
+            </do_if>
+
+            <!-- Places change rarely. Read one sector per pass and rest between surveys. -->
+            <do_if value="not $Surveying and player.age ge $NextSurvey">
+              <set_value name="$Surveying" exact="true"/>
+              <find_sector name="$Sectors" space="player.galaxy" known="true" multiple="true"/>
+              <raise_lua_event name="'galnet.map'" param="'space|b|'"/>
+              <raise_lua_event name="'galnet.map'" param="'stations|b|'"/>
+            </do_if>
+            <do_elseif value="$Surveying and not $Posts.count and $Sectors.count">
+              <set_value name="$Sector" exact="$Sectors.{$Sectors.count}"/>
+              <remove_value name="$Sectors.{$Sectors.count}"/>
+              <set_value name="$Rows" exact="'s|%s\n'.[$Sector.macro.id]"/>
+              <find_gate name="$Gates" space="$Sector" known="true" multiple="true"/>
+              <do_for_each name="$Gate" in="$Gates">
+                <set_value name="$At" exact="$Gate.relativeposition.{$Sector}"/>
+                <set_value name="$Rows" exact="'%sg|%s|%s|%s\n'.[$Rows, $Sector.macro.id, ($At.x / 100m)i, ($At.z / 100m)i]"/>
+              </do_for_each>
+              <raise_lua_event name="'galnet.map'" param="'space||%s'.[$Rows]"/>
+              <remove_value name="$Gates"/>
+              <find_station name="$Posts" space="$Sector" known="true" multiple="true"/>
+              <find_object name="$Deployables" class="[class.satellite, class.navbeacon, class.resourceprobe]" owner="faction.player" space="$Sector" multiple="true"/>
+              <append_list_elements name="$Posts" other="$Deployables"/>
+              <remove_value name="$Deployables"/>
+            </do_elseif>
+            <do_elseif value="$Surveying and not $Posts.count">
+              <raise_lua_event name="'galnet.map'" param="'space|e|'"/>
+              <raise_lua_event name="'galnet.map'" param="'stations|e|'"/>
+              <set_value name="$Surveying" exact="false"/>
+              <set_value name="$NextSurvey" exact="player.age + 20s"/>
+            </do_elseif>
+            <!-- Limit row construction even in sectors with many satellites or factories. -->
+            <do_if value="$Posts.count">
+              <set_value name="$Rows" exact="''"/>
+              <do_all exact="[24, $Posts.count].min">
+                <set_value name="$Post" exact="$Posts.{$Posts.count}"/>
+                <remove_value name="$Posts.{$Posts.count}"/>
+                <do_if value="@$Post.isoperational">
+                  <set_value name="$At" exact="$Post.relativeposition.{$Sector}"/>
+                  <do_if value="$Post.isclass.station">
+                    <set_value name="$Kind" exact="if $Post.isheadquarters then 'headquarters' else if $Post.isshipyard then 'shipyard' else if $Post.iswharf then 'wharf' else if $Post.isequipmentdock then 'equipmentdock' else if $Post.istradestation then 'tradestation' else if $Post.isdefencestation then 'defence' else if $Post.ispiratebase then 'piratebase' else 'factory'"/>
+                  </do_if>
+                  <do_else>
+                    <set_value name="$Kind" exact="if $Post.isclass.satellite then 'satellite' else if $Post.isclass.navbeacon then 'beacon' else 'probe'"/>
+                  </do_else>
+                  <set_value name="$Stance" exact="if $Post.isplayerowned then 'own' else if $Post.ishostileto.{faction.player} then 'hostile' else if $Post.relationto.{faction.player} le -0.01 then 'enemy' else 'neutral'"/>
+                  <!-- A factory shows the icon of its product group. A faction headquarters has its own frame. -->
+                  <set_value name="$Rows" exact="'%s%s|%s:%s:%s:%s:%s|%s|%s|%s|%s|%s\n'.[$Rows, $Post.idcode, $Kind, $Stance, @$Post.macro.icon, @$Post.originalproduct.group.id, if @$Post.isfactionheadquarters then 1 else 0, $Post.owner.id, $Sector.macro.id, ($At.x / 100m)i, ($At.z / 100m)i, $Post.knownname]"/>
+                </do_if>
+              </do_all>
+              <do_if value="$Rows != ''">
+                <raise_lua_event name="'galnet.map'" param="'stations||%s'.[$Rows]"/>
+              </do_if>
+            </do_if>
+          </actions>
+        </cue>
+      </cues>
+    </cue>
+  </cues>
+</mdscript>

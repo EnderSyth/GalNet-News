@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<content id="galnet_bridge" name="GalNet Bridge" author="EnderSyth" version="115" date="2026-12-25" save="false"
+         description="Shares read-only game snapshots, fleet counts, ship launches, invasion forces, sector ownership, combat losses, captures, relations, shortages and the objects on your map with the local GalNet companion.">
+  <dependency version="900"/>
+  <dependency id="x4native" optional="false"/>
+</content>

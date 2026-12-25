@@ -1,0 +1,437 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="GalNetWatch" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <!-- Fires on new games and save loads, even if Watch already completed in the save. -->
+    <cue name="OwnershipOnLoad" instantiate="true">
+      <conditions>
+        <event_universe_generated/>
+      </conditions>
+      <actions>
+        <find_sector name="Watch.$OwnerSurvey" space="player.galaxy" multiple="true"/>
+        <!-- Include wharves immediately, even when loading midway through the station sweep. -->
+        <do_if value="not Watch.$Shipyards?">
+          <create_group groupname="Watch.$Shipyards"/>
+        </do_if>
+        <find_station name="$InitialYards" space="player.galaxy" multiple="true">
+          <match canbuildships="true"/>
+        </find_station>
+        <add_to_group groupname="Watch.$Shipyards" list="$InitialYards"/>
+        <remove_value name="$InitialYards"/>
+        <!-- Saves from before 1.15 hold the sectors of a trade counter that ran as a script. -->
+        <do_if value="Watch.$TradeSectors?">
+          <remove_value name="Watch.$TradeSectors"/>
+        </do_if>
+      </actions>
+    </cue>
+
+    <cue name="Watch">
+      <actions>
+        <create_group groupname="$Tracked"/>
+        <create_group groupname="$FirstHit"/>
+        <set_value name="$Sectors" exact="[]"/>
+        <set_value name="$Stations" exact="[]"/>
+        <set_value name="$ByStation" exact="table[]"/>
+        <set_value name="$PriorSurvey" exact="table[]"/>
+        <set_value name="$CombatMethods" exact="[killmethod.hitbybullet, killmethod.hitbymissile, killmethod.hitbyareadamage, killmethod.hitbybomb, killmethod.hitbymine, killmethod.lowattentionattack]"/>
+      </actions>
+      <cues>
+        <!-- X4 supplies the sector, new faction and previous faction, in that order. -->
+        <cue name="SectorControl" instantiate="true">
+          <conditions>
+            <event_contained_sector_changed_true_owner space="player.galaxy"/>
+            <check_value value="event.param2 != event.param3"/>
+          </conditions>
+          <actions>
+            <set_value name="$Previous" exact="if event.param3 then event.param3 else faction.ownerless"/>
+            <set_value name="$Current" exact="if event.param2 then event.param2 else faction.ownerless"/>
+            <raise_lua_event name="'galnet.observation'" param="'control|%s|%s|%s|%s|%s|%s|%s'.[event.param.macro.id, if event.param.iscontested then 'contested' else 'clear', $Previous.id, $Current.id, if $Previous == faction.player then 'Player' else $Previous.name, event.param.knownname, $Current.name]"/>
+          </actions>
+        </cue>
+
+        <!-- Retain watches as objects move. Re-arm only one hit per target per sector visit. -->
+        <cue name="Survey" instantiate="true" checkinterval="100ms">
+          <actions>
+            <!-- Independent of station work. Only the transfer cue reports a change. -->
+            <do_if value="$OwnerSurvey?">
+              <do_all exact="[16, $OwnerSurvey.count].min">
+                <set_value name="$SurveySector" exact="$OwnerSurvey.{$OwnerSurvey.count}"/>
+                <remove_value name="$OwnerSurvey.{$OwnerSurvey.count}"/>
+                <raise_lua_event name="'galnet.observation'" param="'owner|%s|%s'.[if $SurveySector.trueowner then $SurveySector.trueowner.id else 'ownerless', $SurveySector.knownname]"/>
+              </do_all>
+              <do_if value="not $OwnerSurvey.count">
+                <remove_value name="$OwnerSurvey"/>
+              </do_if>
+            </do_if>
+            <!-- An assault gets the next ship slot. Alternate with regular work if
+                 several launch together. Never interrupt a partially classified sector. -->
+            <do_if value="not $FleetShips? and not $JustPrioritised? and $AssaultQueue? and $AssaultQueue.count">
+              <set_value name="$PrioritySector" exact="$AssaultQueue.{1}"/>
+              <remove_value name="$AssaultQueue.{1}"/>
+              <set_value name="$JustPrioritised" exact="true"/>
+              <find_ship name="$FleetShips" space="$PrioritySector" multiple="true" recursive="true" masstraffic="false" class="[class.ship_s, class.ship_m, class.ship_l, class.ship_xl]"/>
+              <set_value name="$FleetKeys" exact="[]"/>
+              <set_value name="$FleetCounts" exact="[]"/>
+            </do_if>
+            <do_elseif value="not $Stations.count and not $FleetShips?">
+              <do_if value="$JustPrioritised?">
+                <remove_value name="$JustPrioritised"/>
+              </do_if>
+              <do_if value="not $Sectors.count">
+                <!-- The first full sweep records what is already open. Later arrivals are new. -->
+                <do_if value="$OpenStations?">
+                  <set_value name="$OpenBaseline"/>
+                </do_if>
+                <do_else>
+                  <create_group groupname="$OpenStations"/>
+                </do_else>
+                <!-- Shipyards change rarely, so refresh them with each sweep. -->
+                <do_if value="not $Shipyards?">
+                  <create_group groupname="$Shipyards"/>
+                </do_if>
+                <!-- Rotate whole surveys so defunct stations cannot accumulate. -->
+                <set_value name="$PriorSurvey" exact="if $ByStation? then $ByStation else table[]"/>
+                <set_value name="$ByStation" exact="table[]"/>
+                <find_sector name="$Sectors" multiple="true"/>
+                <raise_lua_event name="'galnet.observation'" param="'census|%s|docked'.[$Sectors.count]"/>
+                <raise_lua_event name="'galnet.observation'" param="'sweep'"/>
+              </do_if>
+              <do_if value="$Sectors.count">
+                <set_value name="$Sector" exact="$Sectors.{$Sectors.count}"/>
+                <remove_value name="$Sectors.{$Sectors.count}"/>
+                <!-- Also refresh quiet sectors after a UI reload or a missed transfer. -->
+                <raise_lua_event name="'galnet.observation'" param="'owner|%s|%s'.[if $Sector.trueowner then $Sector.trueowner.id else 'ownerless', $Sector.knownname]"/>
+                <find_ship name="$Ships" space="$Sector" multiple="true" masstraffic="false" class="[class.ship_s, class.ship_m, class.ship_l, class.ship_xl]"/>
+                <find_station name="$Stations" space="$Sector" multiple="true"/>
+                <!-- The bridge collects these until the next sweep starts. -->
+                <find_ship_by_true_owner name="$OwnShips" faction="faction.player" space="$Sector" multiple="true" class="[class.ship_s, class.ship_m, class.ship_l, class.ship_xl]"/>
+                <find_station_by_true_owner name="$OwnStations" faction="faction.player" space="$Sector" multiple="true"/>
+                <do_if value="$OwnShips.count or $OwnStations.count">
+                  <raise_lua_event name="'galnet.observation'" param="'asset|%s|%s|%s'.[$OwnShips.count, $OwnStations.count, $Sector.knownname]"/>
+                </do_if>
+                <remove_value name="$OwnShips"/>
+                <remove_value name="$OwnStations"/>
+                <add_to_group groupname="$Tracked" list="$Ships"/>
+                <add_to_group groupname="$Tracked" list="$Stations"/>
+                <add_to_group groupname="$FirstHit" list="$Ships"/>
+                <add_to_group groupname="$FirstHit" list="$Stations"/>
+                <!-- Count ships docked inside carriers and stations too. A plain search stops at the hull. -->
+                <find_ship name="$FleetShips" space="$Sector" multiple="true" recursive="true" masstraffic="false" class="[class.ship_s, class.ship_m, class.ship_l, class.ship_xl]"/>
+                <set_value name="$FleetKeys" exact="[]"/>
+                <set_value name="$FleetCounts" exact="[]"/>
+                <remove_value name="$Ships"/>
+              </do_if>
+            </do_elseif>
+            <do_elseif value="$Stations.count">
+              <!-- Older saves can resume mid-survey with Watch already complete. -->
+              <do_if value="not $ByStation?">
+                <set_value name="$ByStation" exact="table[]"/>
+              </do_if>
+              <!-- Read the engine's insufficiency reports without clearing or modifying them. -->
+              <do_all exact="[2, $Stations.count].min">
+                <set_value name="$Station" exact="$Stations.{$Stations.count}"/>
+                <remove_value name="$Stations.{$Stations.count}"/>
+                <do_if value="$Station.isoperational and $Station.sector">
+                  <do_if value="$Shipyards? and $Station.canbuildships">
+                    <add_to_group groupname="$Shipyards" object="$Station"/>
+                  </do_if>
+                  <do_if value="$OpenStations? and not $OpenStations.indexof.{$Station}">
+                    <add_to_group groupname="$OpenStations" object="$Station"/>
+                    <do_if value="$OpenBaseline?">
+                      <set_value name="$Value" exact="@$Station.value"/>
+                      <set_value name="$Control" exact="if $Station.sector.trueowner then $Station.sector.trueowner.id else 'ownerless'"/>
+                      <raise_lua_event name="'galnet.observation'" param="'built|%s|%s|%s|%s|%s|%s|%s'.[$Station.idcode, 'station,%s'.[$Control], $Station.owner.id, $Station.owner.id, if $Value then $Value / 1Cr else 0, $Station.sector.knownname, $Station.knownname]"/>
+                    </do_if>
+                  </do_if>
+                  <generate_shortage_reports object="$Station" type="class.production" insufficient="$Inputs" shortage="$Low" shortagethreshold="0.1"/>
+                  <generate_shortage_reports object="$Station" type="class.buildmodule" insufficient="$Build"/>
+                  <generate_shortage_reports object="$Station" type="class.habitation" insufficient="$Workforce"/>
+                  <set_value name="$Reported" exact="table[]"/>
+                  <set_value name="$Checks" exact="table[]"/>
+                  <do_for_each name="$Report" in="[$Inputs, $Low, $Build, $Workforce]">
+                    <do_for_each name="$Ware" in="$Report.keys.list">
+                      <set_value name="$Reported.{$Ware}" exact="true"/>
+                      <set_value name="$Checks.{$Ware}" exact="true"/>
+                    </do_for_each>
+                  </do_for_each>
+                  <!-- Send one final actual stock check when X4 no longer flags a ware. -->
+                  <do_if value="$PriorSurvey? and $PriorSurvey.{$Station}?">
+                    <do_for_each name="$Ware" in="$PriorSurvey.{$Station}.keys.list">
+                      <set_value name="$Checks.{$Ware}" exact="true"/>
+                    </do_for_each>
+                  </do_if>
+                  <do_if value="$Reported.keys.count">
+                    <set_value name="$ByStation.{$Station}" exact="$Reported"/>
+                  </do_if>
+                  <do_for_each name="$Ware" in="$Checks.keys.list">
+                    <!-- A trader sells TO this station. Exclude virtual reservations. -->
+                    <get_ware_reservation object="$Station" ware="$Ware" type="sell" virtual="false" result="$Incoming"/>
+                    <set_value name="$Control" exact="if $Station.sector.trueowner then $Station.sector.trueowner.id else 'ownerless'"/>
+                    <set_value name="$Supply" exact="'station,%s,%s'.[$Control, if $Reported.{$Ware}? then 'active' else 'clear']"/>
+                    <raise_lua_event name="'galnet.observation'" param="'shortage|%s|%s|%s|%s|%s,%s,%s,%s|%s|%s|%s'.[$Station.idcode, $Supply, $Station.owner.id, $Ware.id, $Station.cargo.{$Ware}.target, $Station.cargo.{$Ware}.count, $Incoming, $Ware.averageprice / 1Cr, $Station.sector.knownname, $Ware.name, $Station.knownname]"/>
+                  </do_for_each>
+                </do_if>
+              </do_all>
+            </do_elseif>
+            <!-- Bound the classification work, including in busy shipyards. -->
+            <do_if value="$FleetShips? and not $FleetKeys?">
+              <!-- Discard a partial survey from the original 1.11 build. -->
+              <remove_value name="$FleetShips"/>
+              <remove_value name="$FleetCounts"/>
+            </do_if>
+            <do_if value="$FleetShips?">
+              <do_all exact="[48, $FleetShips.count].min">
+                <set_value name="$Hull" exact="$FleetShips.{$FleetShips.count}"/>
+                <remove_value name="$FleetShips.{$FleetShips.count}"/>
+                <do_if value="@$Hull.isoperational and not $Hull.isunit and not $Hull.isdeployable and $Hull.trueowner">
+                  <set_value name="$Size" exact="if $Hull.isclass.ship_xl then 'xl' else if $Hull.isclass.ship_l then 'l' else if $Hull.isclass.ship_m then 'm' else 's'"/>
+                  <set_value name="$Role" exact="if $Hull.primarypurpose == purpose.trade then 'trade' else if $Hull.primarypurpose == purpose.mine then 'mine' else if $Hull.primarypurpose == purpose.fight then 'fight' else if $Hull.primarypurpose == purpose.build then 'build' else if $Hull.primarypurpose == purpose.salvage then 'salvage' else if $Hull.primarypurpose == purpose.auxiliary then 'auxiliary' else 'other'"/>
+                  <set_value name="$FleetKey" exact="'%s|%s|%s'.[$Hull.trueowner.id, $Size, $Role]"/>
+                  <!-- Formatted text is a list value, not a valid X4 table key. -->
+                  <set_value name="$FleetIndex" exact="$FleetKeys.indexof.{$FleetKey}"/>
+                  <do_if value="$FleetIndex">
+                    <set_value name="$FleetCounts.{$FleetIndex}" exact="$FleetCounts.{$FleetIndex} + 1"/>
+                  </do_if>
+                  <do_else>
+                    <append_to_list name="$FleetKeys" exact="$FleetKey"/>
+                    <append_to_list name="$FleetCounts" exact="1"/>
+                  </do_else>
+                </do_if>
+              </do_all>
+              <do_if value="not $FleetShips.count">
+                <do_if value="$PrioritySector?">
+                  <raise_lua_event name="'galnet.observation'" param="'priority|%s|%s|%s'.[$PrioritySector.macro.id, $FleetKeys.count, $PrioritySector.knownname]"/>
+                  <remove_value name="$PrioritySector"/>
+                </do_if>
+                <do_else>
+                  <raise_lua_event name="'galnet.observation'" param="'sector|%s|%s|%s'.[$Sector.macro.id, $FleetKeys.count, $Sector.knownname]"/>
+                </do_else>
+                <do_for_each name="$FleetKey" counter="$FleetIndex" in="$FleetKeys">
+                  <raise_lua_event name="'galnet.observation'" param="'fleet|%s|%s'.[$FleetKey, $FleetCounts.{$FleetIndex}]"/>
+                </do_for_each>
+                <remove_value name="$FleetShips"/>
+                <remove_value name="$FleetKeys"/>
+                <remove_value name="$FleetCounts"/>
+              </do_if>
+            </do_if>
+          </actions>
+        </cue>
+
+        <!-- Read invasion plans, the defences they provoke and relation scores, one faction per run, then rest for 30 s. -->
+        <cue name="Outlook" instantiate="true" checkinterval="200ms">
+          <conditions>
+            <check_value value="global.$FactionManagers? and (not $NextOutlook? or player.age ge $NextOutlook)"/>
+          </conditions>
+          <actions>
+            <!-- Also initialize when upgrading a save during an outlook pass. -->
+            <do_if value="not $Assaults?">
+              <set_value name="$Assaults" exact="table[]"/>
+              <set_value name="$AssaultQueue" exact="[]"/>
+            </do_if>
+            <do_if value="not $Planners?">
+              <set_value name="$Planners" exact="global.$FactionManagers.keys.list"/>
+              <raise_lua_event name="'galnet.observation'" param="'forces|begin'"/>
+            </do_if>
+            <do_if value="$Planners.count">
+              <set_value name="$Planner" exact="$Planners.{$Planners.count}"/>
+              <remove_value name="$Planners.{$Planners.count}"/>
+              <do_if value="$Planner.isactive">
+                <set_value name="$CurrentAssaults" exact="[]"/>
+                <!-- One message per faction, so that a plan can never appear half read. -->
+                <set_value name="$Plans" exact="'plans|' + $Planner.id"/>
+                <set_value name="$Defences" exact="'defences|' + $Planner.id"/>
+                <set_value name="$Goals" exact="@global.$FactionManagers.{$Planner}.$Goals"/>
+                <do_if value="$Goals">
+                  <do_for_each name="$Goal" in="$Goals">
+                    <do_if value="@$Goal.exists and $Goal.static == md.FactionGoal_Invade_Space.Start">
+                      <do_if value="@$Goal.$Target.exists and @$Goal.$Phase">
+                        <do_if value="$Goal.$Phase == 'beachhead'">
+                          <append_to_list name="$CurrentAssaults" exact="$Goal.$Target"/>
+                          <do_if value="(not $Assaults.{$Planner}? or not $Assaults.{$Planner}.indexof.{$Goal.$Target}) and not $AssaultQueue.indexof.{$Goal.$Target}">
+                            <append_to_list name="$AssaultQueue" exact="$Goal.$Target"/>
+                          </do_if>
+                        </do_if>
+                        <!-- X4 keeps its reason for the latest change of phase as debug text. -->
+                        <set_value name="$Why" exact="@$Goal.$NewPhaseReason"/>
+                        <set_value name="$Reason" exact="if $Why == '$ReadyShipStrength ge $MinimumStrength' then 'ready' else if $Why == '$PhaseMaxEndTime and $ReadyShipStrength ge $MinimumStrength' then 'ready' else if $Why == '$PhaseMaxEndTime and $ReadyShipStrength lt $MinimumStrength' then 'weak' else if $Why == 'Invasion target no longer valid' then 'invalid' else if $Why == 'Claiming station is present' then 'claimed' else if $Why == '$PhaseMaxEndTime reached' then 'expired' else ''"/>
+                        <set_value name="$Plans" exact="$Plans + '|%s,%s,%s,%s'.[$Goal.$Phase, if @$Goal.$ExpeditionForce then 1 else 0, $Reason, $Goal.$Target.knownname]"/>
+                        <!-- Mirror the game's phase groups without asking X4 to recalculate them.
+                             Recon contributes to assigned strength, not the readiness threshold. -->
+                        <set_value name="$Assigned" exact="0"/>
+                        <set_value name="$Strength" exact="0"/>
+                        <set_value name="$Ready" exact="0"/>
+                        <set_value name="$Desired" exact="0"/>
+                        <do_for_each name="$Part" in="$Goal.$CurrentPhaseSubGoals">
+                          <set_value name="$Job" exact="@$Part.$Cue.$Descriptor"/>
+                          <do_if value="($Job == '$SUBGOAL_Prepare_Staging_Area' or $Job == '$SUBGOAL_DefendArea' or $Job == '$SUBGOAL_Recon') and @$Part.$EvaluationResult != 'failed'">
+                            <set_value name="$Assigned" operation="add" exact="if @$Part.$Cue.$Ships.count then $Part.$Cue.$Ships.count else 0"/>
+                            <set_value name="$Strength" exact="if $Strength ge 0 and $Part.$ShipStrength? then $Strength + $Part.$ShipStrength else -1"/>
+                            <set_value name="$Desired" exact="if $Desired ge 0 and $Part.$DesiredShipStrength? then $Desired + $Part.$DesiredShipStrength else -1"/>
+                            <do_if value="$Job != '$SUBGOAL_Recon' and @$Part.$EvaluationResult == 'performing'">
+                              <set_value name="$Ready" exact="if $Ready ge 0 and $Part.$ShipStrength? then $Ready + $Part.$ShipStrength else -1"/>
+                            </do_if>
+                          </do_if>
+                        </do_for_each>
+                        <raise_lua_event name="'galnet.observation'" param="'attack|%s|%s|%s|%s|%s|%s|%s|%s'.[$Planner.id, $Goal.$Phase, $Assigned, $Strength, $Ready, $Desired, if $Goal.$MinimumStrength? then $Goal.$MinimumStrength else -1, $Goal.$Target.knownname]"/>
+                      </do_if>
+                    </do_if>
+                    <!-- Report only defences that X4 itself ties to an invasion, never those guessed from timing. -->
+                    <do_elseif value="@$Goal.exists and $Goal.static == md.FactionGoal_Hold_Space.Start and @$Goal.$Invasions.count and @$Goal.$Target.exists">
+                      <set_value name="$Invaders" exact="''"/>
+                      <do_for_each name="$Invasion" in="$Goal.$Invasions">
+                        <do_if value="@$Invasion.exists and @$Invasion.$Faction.id">
+                          <set_value name="$Invaders" exact="if $Invaders == '' then $Invasion.$Faction.id else $Invaders + '+' + $Invasion.$Faction.id"/>
+                        </do_if>
+                      </do_for_each>
+                      <do_for_each name="$Part" in="$Goal.$CurrentPhaseSubGoals">
+                        <do_if value="@$Part.$DefendArea.$Invasion.exists and @$Part.$DefendArea.$Invasion.$Faction.id">
+                          <set_value name="$Assigned" exact="@$Part.$Cue.$Ships.count"/>
+                          <do_if value="$Assigned">
+                            <raise_lua_event name="'galnet.observation'" param="'defend|%s|%s|%s|%s|%s|%s'.[$Planner.id, $Part.$DefendArea.$Invasion.$Faction.id, $Assigned, if $Part.$ShipStrength? then $Part.$ShipStrength else -1, if $Part.$DesiredShipStrength? then $Part.$DesiredShipStrength else -1, $Goal.$Target.knownname]"/>
+                            <set_value name="$Defences" exact="$Defences + '|fleet,%s,%s,,%s'.[$Part.$DefendArea.$Invasion.$Faction.id, $Assigned, $Goal.$Target.knownname]"/>
+                          </do_if>
+                        </do_if>
+                        <!-- This goal orders defence stations only while an invasion is aimed at the sector. -->
+                        <do_elseif value="$Invaders != '' and @$Part.$Cue.$Descriptor == '$SUBGOAL_BuildDefenceStation' and @$Part.$Station.exists">
+                          <set_value name="$Defences" exact="$Defences + '|station,%s,0,%s,%s'.[$Invaders, $Part.$Station.idcode, $Goal.$Target.knownname]"/>
+                        </do_elseif>
+                      </do_for_each>
+                    </do_elseif>
+                  </do_for_each>
+                </do_if>
+                <set_value name="$Assaults.{$Planner}" exact="$CurrentAssaults"/>
+                <raise_lua_event name="'galnet.observation'" param="$Plans"/>
+                <raise_lua_event name="'galnet.observation'" param="$Defences"/>
+                <set_value name="$Scores" exact="'scores|' + $Planner.id"/>
+                <do_for_each name="$Other" in="global.$FactionManagers.keys.list">
+                  <do_if value="$Other != $Planner and $Other.isactive">
+                    <set_value name="$Scores" exact="$Scores + '|%s,%s'.[$Other.id, $Planner.relation.{$Planner.relationto.{$Other}}.uivalue]"/>
+                  </do_if>
+                </do_for_each>
+                <raise_lua_event name="'galnet.observation'" param="$Scores"/>
+              </do_if>
+            </do_if>
+            <do_else>
+              <remove_value name="$Planners"/>
+              <set_value name="$NextOutlook" exact="player.age + 30s"/>
+              <raise_lua_event name="'galnet.observation'" param="'forces|end'"/>
+              <raise_lua_event name="'galnet.observation'" param="'outlook'"/>
+            </do_else>
+          </actions>
+        </cue>
+
+        <!-- Only ships and stations seen by an earlier survey, so new deliveries do not count. -->
+        <cue name="Captured" instantiate="true">
+          <conditions>
+            <event_object_changed_true_owner group="$Tracked"/>
+            <check_value value="event.param and event.param2 and event.param != event.param2 and event.param != faction.ownerless"/>
+            <check_value value="event.object.isoperational and event.object.sector and not event.object.isunit and not event.object.isdeployable"/>
+          </conditions>
+          <actions>
+            <set_value name="$Value" exact="@event.object.value"/>
+            <set_value name="$Class" exact="if event.object.isclass.station then 'station' else if event.object.isclass.ship_xl then 'ship_xl' else if event.object.isclass.ship_l then 'ship_l' else if event.object.isclass.ship_m then 'ship_m' else if event.object.isclass.ship_s then 'ship_s' else 'ship'"/>
+            <set_value name="$Control" exact="if event.object.sector.trueowner then event.object.sector.trueowner.id else 'ownerless'"/>
+            <raise_lua_event name="'galnet.observation'" param="'capture|%s|%s|%s|%s|%s|%s|%s'.[event.object.idcode, '%s,%s'.[$Class, $Control], event.param.id, event.param2.id, if $Value then $Value / 1Cr else 0, event.object.sector.knownname, event.object.knownname]"/>
+          </actions>
+        </cue>
+
+        <!-- A cue can only listen to a group that exists. -->
+        <cue name="ShipyardsKnown" checkinterval="100ms">
+          <conditions>
+            <check_value value="$Shipyards?"/>
+          </conditions>
+          <cues>
+            <!-- Count every completed hull. Keep only L/XL in the news queue. -->
+            <cue name="Launched" instantiate="true">
+              <conditions>
+                <event_build_finished group="$Shipyards"/>
+                <check_value value="@event.param3.isshipbuild and @event.param3.buildobject.isoperational and event.object.sector"/>
+                <check_value value="event.param3.buildobject.isclass.ship_s or event.param3.buildobject.isclass.ship_m or event.param3.buildobject.isclass.ship_l or event.param3.buildobject.isclass.ship_xl"/>
+                <check_value value="not event.param3.buildobject.isunit and not event.param3.buildobject.isdeployable"/>
+              </conditions>
+              <actions>
+                <set_value name="$NewShip" exact="event.param3.buildobject"/>
+                <set_value name="$Value" exact="@$NewShip.value"/>
+                <set_value name="$Control" exact="if event.object.sector.trueowner then event.object.sector.trueowner.id else 'ownerless'"/>
+                <set_value name="$Size" exact="if $NewShip.isclass.ship_xl then 'xl' else if $NewShip.isclass.ship_l then 'l' else if $NewShip.isclass.ship_m then 'm' else 's'"/>
+                <raise_lua_event name="'galnet.observation'" param="'launch|%s|%s|%s|%s|%s|%s|%s'.[$NewShip.idcode, $NewShip.trueowner.id, event.object.owner.id, $Size, if $Value then $Value / 1Cr else 0, $NewShip.macro.id, event.object.sector.knownname]"/>
+                <do_if value="$Size == 'l' or $Size == 'xl'">
+                  <raise_lua_event name="'galnet.observation'" param="'built|%s|%s|%s|%s|%s|%s|%s'.[$NewShip.idcode, '%s,%s'.[if $NewShip.isclass.ship_xl then 'ship_xl' else 'ship_l', $Control], $NewShip.owner.id, event.object.owner.id, if $Value then $Value / 1Cr else 0, event.object.sector.knownname, $NewShip.knownname]"/>
+                </do_if>
+              </actions>
+            </cue>
+          </cues>
+        </cue>
+
+        <!-- Fights use the true owner. "owner" is the cover faction, and the player's cover lasts
+             for a second after the first shot. -->
+        <cue name="UnderFire" instantiate="true">
+          <conditions>
+            <event_object_attacked group="$FirstHit"/>
+            <check_value value="$CombatMethods.indexof.{event.param2} and event.object.sector"/>
+            <check_value value="not event.object.isunit and not event.object.isdeployable"/>
+            <check_value value="@event.param.trueowner and event.param.trueowner != event.object.trueowner"/>
+          </conditions>
+          <actions>
+            <remove_from_group group="$FirstHit" object="event.object"/>
+            <set_value name="$Value" exact="@event.object.value"/>
+            <set_value name="$Class" exact="if event.object.isclass.station then 'station' else if event.object.isclass.ship_xl then 'ship_xl' else if event.object.isclass.ship_l then 'ship_l' else if event.object.isclass.ship_m then 'ship_m' else if event.object.isclass.ship_s then 'ship_s' else 'ship'"/>
+            <set_value name="$Control" exact="if event.object.sector.trueowner then event.object.sector.trueowner.id else 'ownerless'"/>
+            <!-- Read crew, cargo and fleet now. They are gone by the time a ship is destroyed. -->
+            <do_if value="event.object.isclass.ship">
+              <set_value name="$Purpose" exact="if event.object.primarypurpose == purpose.trade then 'trade' else if event.object.primarypurpose == purpose.mine then 'mine' else if event.object.primarypurpose == purpose.fight then 'fight' else if event.object.primarypurpose == purpose.build then 'build' else if event.object.primarypurpose == purpose.salvage then 'salvage' else 'other'"/>
+              <set_value name="$LoadWare" exact="null"/>
+              <set_value name="$LoadValue" exact="0"/>
+              <set_value name="$LoadAmount" exact="0"/>
+              <do_if value="$Purpose == 'trade' or $Purpose == 'mine'">
+                <do_for_each name="$Ware" valuename="$Amount" in="event.object.cargo.table">
+                  <do_if value="$Amount * $Ware.averageprice / 1Cr gt $LoadValue">
+                    <set_value name="$LoadWare" exact="$Ware"/>
+                    <set_value name="$LoadValue" exact="$Amount * $Ware.averageprice / 1Cr"/>
+                    <set_value name="$LoadAmount" exact="$Amount"/>
+                  </do_if>
+                </do_for_each>
+              </do_if>
+              <set_value name="$Leader" exact="if @event.object.toplevelcommander.isclass.ship then event.object.toplevelcommander else event.object"/>
+              <raise_lua_event name="'galnet.observation'" param="'detail|%s|%s|%s|%s|%s|%s|%s'.[event.object.idcode, $Purpose, event.object.people.count, $LoadAmount, $LoadValue, if $LoadWare then $LoadWare.name else '', if @$Leader.fleet.name then $Leader.fleet.name else '']"/>
+            </do_if>
+            <raise_lua_event name="'galnet.observation'" param="'hit|%s|%s|%s|%s|%s|%s|%s'.[event.object.idcode, '%s,%s'.[$Class, $Control], event.object.trueowner.id, event.param.trueowner.id, if $Value then $Value / 1Cr else 0, event.object.sector.knownname, event.object.knownname]"/>
+          </actions>
+        </cue>
+
+        <!-- X4 ejects the crew of a destroyed player ship, which leaves it ownerless before
+             Destroyed reads it. Keep the IDs from the latest moment one was lost. -->
+        <cue name="PlayerLoss" instantiate="true">
+          <conditions>
+            <event_player_owned_destroyed/>
+            <check_value value="event.param.isclass.ship or event.param.isclass.station"/>
+          </conditions>
+          <actions>
+            <do_if value="not $PlayerLost? or $PlayerLostAt != player.age">
+              <set_value name="$PlayerLost" exact="[]"/>
+              <set_value name="$PlayerLostAt" exact="player.age"/>
+            </do_if>
+            <append_to_list name="$PlayerLost" exact="event.param.idcode"/>
+          </actions>
+        </cue>
+
+        <cue name="Destroyed" instantiate="true">
+          <conditions>
+            <event_object_destroyed group="$Tracked"/>
+          </conditions>
+          <actions>
+            <remove_from_group group="$Tracked" object="event.object"/>
+            <remove_from_group group="$FirstHit" object="event.object"/>
+            <!-- Do not count despawns, scrapping, collection or children of a killed object. -->
+            <do_if value="event.object.sector and not event.param3 and not event.object.isunit and not event.object.isdeployable and ($CombatMethods.indexof.{event.param2} or event.param2 == killmethod.collided or event.param2 == killmethod.selfdestructed)">
+              <set_value name="$Value" exact="@event.object.value"/>
+              <set_value name="$Class" exact="if event.object.isclass.station then 'station' else if event.object.isclass.ship_xl then 'ship_xl' else if event.object.isclass.ship_l then 'ship_l' else if event.object.isclass.ship_m then 'ship_m' else if event.object.isclass.ship_s then 'ship_s' else 'ship'"/>
+            <set_value name="$Control" exact="if event.object.sector.trueowner then event.object.sector.trueowner.id else 'ownerless'"/>
+            <set_value name="$Owner" exact="if event.object.isplayerowned or ($PlayerLost? and $PlayerLost.indexof.{event.object.idcode}) then 'player' else event.object.trueowner.id"/>
+            <raise_lua_event name="'galnet.observation'" param="'loss|%s|%s|%s|%s|%s|%s|%s'.[event.object.idcode, '%s,%s'.[$Class, $Control], $Owner, if $CombatMethods.indexof.{event.param2} and @event.param.trueowner then event.param.trueowner.id else 'unknown', if $Value then $Value / 1Cr else 0, event.object.sector.knownname, event.object.knownname]"/>
+            </do_if>
+          </actions>
+        </cue>
+      </cues>
+    </cue>
+  </cues>
+</mdscript>
