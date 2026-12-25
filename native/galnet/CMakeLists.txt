@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(galnet_bridge CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-# Steam installs the 2019 C++ runtime with X4. Code from a newer compiler can crash on it, so bring our own.
+# Link the C++ runtime statically to avoid compatibility issues with older installed versions.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(REPO "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 set(X4N "${REPO}/external/X4Native")

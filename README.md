@@ -19,7 +19,7 @@ GalNet only reads the game. It gives no orders and changes nothing in your save.
 | Mod loader | [X4Native](https://github.com/eg3r/X4Native) by eg3r, built for the same game build |
 | Game setting | Protected UI Mode **off** |
 
-> **Use the X4Native file from the GalNet release.** X4Native works with exact game builds. The official download from June 2026 was made for an older build of 9.00 and can crash the current one. The GalNet release includes an unofficial build of the same project for build 634655. Once eg3r offers a release for your game build, prefer that one.
+> **Use X4Native for X4 9.00 build 634655.** The June 2026 X4Native release targets build 611726 and may be incompatible with 634655. We tested GalNet with X4Native built for 634655. Use the unofficial build supplied with GalNet or a matching official release from eg3r when available.
 
 DLCs are optional.
 
@@ -48,7 +48,7 @@ DLCs are optional.
 
 1. Is **Protected UI Mode** off, and did you restart X4 afterwards?
 2. Are both extensions on and in the right folders? See step 4 above.
-3. Does the game version match? The start menu of X4 shows it. GalNet 1.15 turns itself off with any other build than 634655.
+3. Does the game build match? Check the X4 start menu. GalNet 1.15 and the supplied X4Native build target 9.00 build 634655.
 4. Did Windows or your antivirus block a file? See below.
 5. Is another program using port 8474? Set the Windows environment variable `GALNET_PORT` to another number, such as `8480`, restart Steam and X4, and use that number in the address.
 
@@ -61,14 +61,14 @@ DLCs are optional.
 | Log | Shows |
 | --- | --- |
 | `Documents\Egosoft\X4\<number>\x4native\x4native.log` | Whether X4Native loaded. If this file does not exist, check Protected UI Mode and step 4. |
-| `Documents\Egosoft\X4\<number>\x4native\galnet_bridge\galnet_bridge.log` | Whether GalNet started with the game. `GalNet disabled: incompatible SDK or missing game function` means that the game build or X4Native does not match. |
+| `Documents\Egosoft\X4\<number>\x4native\galnet_bridge\galnet_bridge.log` | Whether GalNet started with the game. If you see `GalNet disabled: incompatible SDK or missing game function`, check that X4Native and GalNet both target your game build. |
 | `%LOCALAPPDATA%\GalNet\companion.log` | Problems with the page or the history |
 
 **Smart App Control.** This Windows 11 feature can block programs that are not signed and that Microsoft does not know yet. GalNet and X4Native are not signed. It is often on for new PCs. See **Windows Security > App & browser control > Smart App Control**. If it blocks a file, please report which one, and leave the protection on. Windows [offers no exception for a single app](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003), and turning it off lowers the protection of the whole PC.
 
 **Antivirus.** `GalNet.exe` is a Python program packed with PyInstaller. Some scanners distrust every program made this way. You can compare your download with `SHA256SUMS.txt` from the release, or [build it yourself](#build-from-source).
 
-**The game crashes at startup after an X4 update.** Remove `extensions\x4native` and `extensions\galnet_bridge`, then wait for versions for the new build.
+**X4 won't start after an update.** Check whether GalNet and X4Native support the new build. With X4 closed, temporarily move `extensions\x4native` and `extensions\galnet_bridge` outside the game folder and try starting X4 again. Other mods that depend on X4Native will also be unavailable during this check.
 
 **The history cannot be opened.** Close X4. Make sure that the disk has free space. If the log still reports an error, move all files that start with `galnet.sqlite3` from `%LOCALAPPDATA%\GalNet` to another folder. GalNet then starts a new history. Keep the files together if you want to use them again.
 

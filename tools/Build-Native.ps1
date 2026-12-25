@@ -4,8 +4,8 @@
 .DESCRIPTION
   Fetches X4Native at a pinned commit into external\X4Native (not in git), builds it, then builds native\*.
   Mod DLLs go to mods\<id>\native\. Nothing is copied to the game: use Deploy-Mod.ps1 or -InstallX4Native.
-  The C++ runtime is linked into every DLL. Steam installs the 2019 runtime with X4, and std::mutex in
-  X4Native crashes on a runtime that is older than the compiler.
+  Each DLL links the C++ runtime statically to avoid potential compatibility issues with
+  older versions of the runtime installed on a player's PC.
 .PARAMETER InstallX4Native
   Also installs X4Native into the game's extensions\x4native folder.
 #>

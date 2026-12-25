@@ -5,9 +5,9 @@ on a second screen, a tablet or the Steam overlay.
 
 YOU NEED
 - Windows 10 or 11 (64-bit) and X4: Foundations 9.00, build 634655, from Steam.
-- X4Native for the same build. Use X4Native-900-634655-for-GalNet.zip from the GalNet
-  download page. Other X4Native downloads can be made for an older game build, and those
-  can crash X4.
+- X4Native for build 634655. The June 2026 release targets build 611726 and may be
+  incompatible with 634655. Use X4Native-900-634655-for-GalNet.zip from the GalNet
+  download page or a matching official X4Native release when available.
 
 INSTALL
 1. Close X4.
