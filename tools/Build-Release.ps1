@@ -29,6 +29,10 @@ if (-not $SkipBuild) {
     & "$PSScriptRoot\Build-Native.ps1"
     & "$PSScriptRoot\Build-GalNetCompanion.ps1" -Python $Python
 }
+if ((Test-Path -LiteralPath "$mod\companion\_internal\galnet") -or
+    -not (Test-Path -LiteralPath "$mod\companion\_internal\index.html" -PathType Leaf)) {
+    throw 'A standard companion is required for release. Run Build-GalNetCompanion.ps1 without a custom entry point.'
+}
 # Never pack an old build or another version of X4Native.
 $pinned = [regex]::Match((Get-Content -LiteralPath "$PSScriptRoot\Build-Native.ps1" -Raw), "\`$commit = '([0-9a-f]{40})'").Groups[1].Value
 $commit = git -C $x4n rev-parse HEAD

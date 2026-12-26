@@ -1,4 +1,4 @@
-"""Names and relationships from the game files. Rebuild with tools/build_newsroom_data.py."""
+"""Names, average prices and relationships from X4. Rebuild with tools/build_newsroom_data.py."""
 import json
 from pathlib import Path
 import re
@@ -6,7 +6,7 @@ import re
 try:
     DATA = json.loads((Path(__file__).resolve().parent / "gamedata.json").read_text(encoding="utf-8"))
 except (OSError, ValueError):
-    DATA = {"ships": {}, "macros": {}, "uses": {}, "near": {}}
+    DATA = {"ships": {}, "macros": {}, "uses": {}, "near": {}, "averagePrices": {}}
 
 CIVIL_TYPES = {"transporter", "courier", "freighter", "miner", "largeminer", "builder", "tug", "compactor"}
 CIVIL_PURPOSES = {"trade", "mine", "build", "salvage", "dismantling"}

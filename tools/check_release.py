@@ -15,6 +15,7 @@ REQUIRED = """GalNet/galnet_bridge/README.txt GalNet/galnet_bridge/content.xml G
 GalNet/galnet_bridge/md/galnet_watch.xml GalNet/galnet_bridge/md/galnet_map.xml
 GalNet/galnet_bridge/native/galnet_bridge.dll GalNet/galnet_bridge/companion/GalNet.exe
 GalNet/galnet_bridge/companion/_internal/index.html GalNet/galnet_bridge/companion/_internal/atlas.json
+GalNet/galnet_bridge/companion/_internal/industry.mjs
 X4Native/x4native/content.xml X4Native/x4native/ui.xml X4Native/x4native/ui/x4native.lua
 X4Native/x4native/md/x4native_main.xml X4Native/x4native/native/x4native_64.dll
 X4Native/x4native/native/x4native_core.dll X4Native/x4native/native/version_db/internal_functions.json""".split()

@@ -1,9 +1,19 @@
-import {demo, blocs, relations, clock, edition, validFrame, articleNote, exactFigures, plain, color, fullName, shortName,
-  kind, storyColor, sectorsOf, nearbyReports, involved, worth, figure, stance, relationSummary, span, lossSummary, lossStories, lossSegments,
-  footing, footingSummary, toll, belligerents, compact, amount, withoutIntel, performanceNote, coverage, sectorTally} from './feed.mjs'
-import {splitters} from './split.mjs'
+import {demo, blocs, relations, clock, edition, validFrame, articleNote, exactFigures, plain, color, fullName, shortName, code,
+  kind, storyColor, sectorsOf, nearbyReports, involved, worth, figure, forces, campaignStats, stance, relationSummary, span, lossSummary, lossStories, lossSegments,
+  footing, footingSummary, toll, compact, amount, withoutIntel, performanceNote, coverage, sectorTally} from './feed.mjs'
+import {placeReports, splitters} from './split.mjs'
+import {chooser, kit, writer} from './table.mjs'
 
-const $ = id => document.getElementById(id)
+// Details move between two places, and leave the page while a list is rebuilt. Keep every node that was found once.
+const nodes = new Map()
+const $ = id => {
+  if (!nodes.has(id)) {
+    const node = document.getElementById(id)
+    if (!node) return null
+    nodes.set(id, node)
+  }
+  return nodes.get(id)
+}
 // Both URLs start this module. Fetch the other layout once, keeping each view's
 // DOM, scroll positions and handlers alive for the lifetime of the tab.
 async function layout(path, id) {
@@ -29,6 +39,7 @@ function loadMap() {
   return loadingMap ??= (async () => {
     const template = await layout('/map', 'mapLayout')
     mapRoot.replaceChildren(template.content.cloneNode(true))
+    mapNav()
     splitters(mapRoot)
     fullMap = await import('./map.mjs')
     return fullMap
@@ -67,75 +78,83 @@ function draw(tag, attributes, ...children) {
   return node
 }
 
+// One column below this width. The details then open below the row that was picked.
+const narrow = matchMedia('(max-width:900px)')
 let data = demo
 let galaxy = null
 // A null id follows the top story. An open mission replaces the story, not the list.
 const state = {channel: '', view: 'front', hours: '2', sector: '', id: null, mission: false, layer: 'reports',
-  tab: 'relations', faction: null, sides: [], metric: 'credits', split: 'sector', lossSector: '', expanded: null, exchange: false,
+  metric: 'credits', split: 'sector', lossSector: '', exchange: false, tie: null,
   riskView: 'sector', riskRank: 'risk', riskSector: '', planView: 'operations', planSector: '',
-  views: {strength: 'fleets', supply: 'stations'}, pageSector: '', pageRank: 'short', openWar: '',
-  // What narrows Opportunities, and whether its menus are open.
+  views: {}, pageSector: '', pageRank: 'short', factoryRank: 'total', factoryInput: null, allWars: false,
+  // The open row of each table.
+  picks: {},
+  // What narrows the shortages, and whether its menus are open.
   trade: {search: '', ware: '', owner: '', credits: 0, units: 0, calm: false}, menus: false,
   // The directory and the profiles cover the page below. The trail leads back through them.
   directory: false, search: '', profile: null, trail: []}
 const NO_TRADE = state.trade
 const overlaid = () => !!state.profile || state.directory
-const LAYERS = {reports: 'Reports', strength: 'Strength', wars: 'Wars', territory: 'Territory', losses: 'Losses', plans: 'Invasions',
-  economies: 'Economies', supply: 'Opportunities', trade: 'Trade risk', empire: 'My Empire'}
-const CHAPTERS = {Reports: ['reports'], Combat: ['strength', 'wars', 'territory', 'losses', 'plans'], Trade: ['economies', 'supply', 'trade', 'empire']}
+const LAYERS = {reports: 'News', wars: 'Wars', plans: 'Invasions', strength: 'Fleets', losses: 'Losses', territory: 'Territory', relations: 'Relations',
+  supply: 'Wares', economies: 'Factories', balance: 'Trade balance', trade: 'Trade risk', empire: 'My Empire'}
+const CHAPTERS = {News: ['reports'], Combat: ['wars', 'plans', 'strength', 'losses', 'territory', 'relations'], Economy: ['supply', 'economies', 'balance', 'trade'], 'My Empire': ['empire']}
+const EDITIONS = {front: 'Front page', major: 'Major', all: 'All reports'}
 const chapterOf = layer => Object.keys(CHAPTERS).find(name => CHAPTERS[name].includes(layer))
 // Each section reopens on the page last read in it.
 const lastPage = Object.fromEntries(Object.entries(CHAPTERS).map(([name, [first]]) => [name, first]))
-// Every layer but the reports has a panel of its own, with a sector filter.
-const PAGES = ['strength', 'wars', 'territory', 'economies', 'supply']
-const PANELS = {losses: 'lossSector', trade: 'riskSector', empire: 'riskSector', plans: 'planSector',
-  ...Object.fromEntries(PAGES.map(page => [page, 'pageSector']))}
+// Pages built on strategy.py.
+const PAGES = ['wars', 'strength', 'territory', 'supply', 'economies', 'balance']
+// Where each page keeps its sector filter. The others have no figures by sector.
+const PANELS = {reports: 'sector', losses: 'lossSector', trade: 'riskSector', plans: 'planSector', wars: 'pageSector', strength: 'pageSector', territory: 'pageSector', supply: 'pageSector'}
+const sectorFilter = () => overlaid() || !PANELS[state.layer] ? '' : state[PANELS[state.layer]]
+// The front page shows one story in full. Every other choice of reports is a list.
+const listing = () => state.view !== 'front' || !!state.sector
 // A rotating headline alone shouldn't move the camera on return.
 function newsContext() {
-  return JSON.stringify([state.layer, state[PANELS[state.layer]], state.sector, state.channel, state.id])
+  return JSON.stringify([state.layer, sectorFilter(), state.channel, state.id])
 }
 let risk = null, invasions = null, pages = null
-let lossReturn = null, lossScroll = null
-let hover = null, wireIndex = 0
-// The story whose war footing should open once it has loaded.
+let hover = null
+// The report inside a larger story that should open once it has loaded.
 let opening = null
+let restore = null
 let secret = false
 try { secret = localStorage.getItem('galnet.hideIntel') === '1' } catch {}
 
 const title = id => Object.hasOwn(blocs, id) ? shortName(id) : fullName(id)
-const placeName = place => place.profile ? title(place.profile) : place.directory ? 'Factions' : LAYERS[place.layer]
-const SCROLLERS = ['lossChart', 'lossStories', 'riskList', 'planList', 'pageList', 'losses', 'risk', 'plans', 'page']
-const scrolled = () => Object.fromEntries(SCROLLERS.map(id => [id, $(id).scrollTop]))
+const placeName = place => place.profile ? title(place.profile) : place.directory ? 'Factions' : place.layer === 'reports' ? 'the news' : LAYERS[place.layer]
+const SCROLLERS = ['list', 'lossList', 'riskList', 'planList', 'pageList', 'leadRest', 'lossRest', 'riskRest', 'planRest', 'pageRest', 'lead']
+const scrolled = () => ({page: scrollY, ...Object.fromEntries(SCROLLERS.map(id => [id, $(id).scrollTop]))})
 function scrollBack() {
-  for (const [id, top] of Object.entries(lossScroll)) $(id).scrollTop = top
-  lossScroll = null
+  const {page, ...tops} = restore
+  restore = null
+  for (const [id, top] of Object.entries(tops)) $(id).scrollTop = top
+  if (narrow.matches) scrollTo(0, page)
 }
 function change(next) {
-  if (state.layer === 'reports' && next.id == null) lossReturn = null
   if (next.channel !== undefined && next.channel !== state.channel) {
-    if (state.tab === 'relations') state.faction = null
+    state.factoryInput = state.tie = null
     // The channel already names an operator.
     state.trade = {...state.trade, owner: ''}
   }
-  if (overlaid()) state.trail = []
   Object.assign(state, {mission: false, id: null, profile: null, directory: false}, next)
   if (data === demo) return render()
-  drawMap()
+  render()
   refresh()
 }
+// Picking a sector on the news map narrows the list to it.
 const pickSector = (name, id = null) => change({sector: name, id, channel: ''})
-function openStory(id, next) {
+function openStory(id) {
   opening = id
-  if (PANELS[state.layer] || overlaid()) {
-    lossReturn = {state: {...state}, top: scrolled()}
-    Object.assign(state, {layer: 'reports', profile: null, directory: false, trail: []})
-    if (matchMedia('(max-width:900px)').matches) $('tools').closest('.news').scrollIntoView()
-  }
-  if (next) return change({...next, id})
   Object.assign(state, {id, mission: false})
   render()
+  if (narrow.matches && !listing()) scrollTo(0, 0)
 }
-const openAt = (name, id) => openStory(id, name && galaxy?.byName.has(name) ? {sector: name, channel: ''} : {view: 'all', sector: '', channel: ''})
+// A report opens beside the others from its sector. From any other page there is a way back.
+function openAt(name, id) {
+  opening = id
+  visit({layer: 'reports', id, channel: '', ...(name && galaxy?.byName.has(name) ? {sector: name} : {view: 'all', sector: ''})})
+}
 
 /* ---------- News ---------- */
 
@@ -146,7 +165,21 @@ function hex(fill, outline = false) {
   return draw('svg', {viewBox: '0 0 14 16', 'aria-hidden': 'true'}, draw('path', {
     d: 'M7 1 13 4.500v7L7 15 1 11.500v-7z', fill: outline ? 'none' : fill ?? 'none', stroke: fill ?? OUTLINE, 'stroke-width': outline ? 1.6 : 1}))
 }
+const {picked, pick} = chooser(state, narrow, () => render())
+const tools = {...kit({el, button, hex}), picked, pick}
+const {list, who, bar, duel, link, links, section, gauge, rows, twin, facts} = tools
+const write = writer({$, el, about, ...tools})
 
+// One mark for each ship. A filled one was lost and an outlined one survived.
+function drawForces({sides, others}) {
+  return el('div', 'toll', ...sides.map((side, i) => {
+    const marks = el('span', 'ships', ...Array.from({length: side.seen}, (_, n) => el('i', n < side.lost ? 'lost' : '')))
+    marks.style.setProperty('--faction', color(side.id))
+    marks.setAttribute('aria-hidden', 'true')
+    return el('div', '', el('p', '', hex(color(side.id)), el('b', '', String(side.lost)), el('span', 'text', 'of ' + side.seen + ' ' + side.name + (side.seen === 1 ? ' ship' : ' ships') + ' lost' +
+      (others && i === sides.length - 1 ? '. ' + (others === 1 ? 'One more' : others + ' more') + ' fell from other factions.' : ''))), marks)
+  }))
+}
 function drawFigure(item) {
   const shown = figure(item)
   if (!shown) return []
@@ -185,39 +218,82 @@ function drawFigure(item) {
   })))
   return parts
 }
-
 function reportLocation(item) {
   return item.location === 'GalNet' ? 'GalNet News' : item.location
 }
 
-function drawLead(item) {
-  let original = false
-  function show() {
-    const copy = original ? item.original : item
-    const meta = el('p', item.mission ? 'meta mission' : 'meta', el('b', '', item.label ?? kind(item)),
-      el('span', '', item.where ?? reportLocation(item) ?? ''))
-    if (Number.isFinite(item.time)) meta.append(el('time', '', clock(item.time)))
-    const title = el('h2', copy.title.length > 75 ? 'long' : '', copy.title)
-    const period = coverage(item)
-    const heading = el('div', 'headline', meta, item.stake ? el('p', 'stake', item.stake) : null, title, period ? el('p', 'period', period) : null)
-    if (item.tag) heading.style.setProperty('--story', storyColor(item))
-    const byline = el('p', 'byline')
-    const source = item.source || (!item.status ? '' : item.original && !original ? 'AI rewrite'
-      : item.status === 'failed' ? 'Original. The AI rewrite was unavailable.' : item.original ? 'Original' : '')
-    if (source) byline.append(source)
-    if (item.original) byline.append(button('link', () => { original = !original; show() }, original ? 'Read AI rewrite' : 'Read original'))
-    const reward = item.reward ? [el('p', 'copy', 'Reward: ' + item.reward)] : []
-    const back = item.mission ? [button('link', () => { state.mission = false; render() }, 'Back to the news')] : []
-    $('lead').replaceChildren(heading, el('p', 'copy', copy.body), ...drawTimeline(item), ...reward,
-      ...(item.tag ? drawFigure(item) : []), ...drawNotes(item), ...drawDispatches(item), ...drawThread(item), ...drawParties(item), ...(byline.childNodes.length ? [byline] : []), ...back)
+function drawCampaign(item) {
+  const stats = campaignStats(item)
+  if (!stats) return []
+  const {sides, assaults, total, value, peak, unknown} = stats
+  const block = el('section', 'campaign')
+  const detail = (id, label, ...content) => {
+    const node = el('details', 'notes', el('summary', '', label), ...content)
+    node.dataset.report = id + '-' + item.id
+    block.append(node)
   }
-  show()
-  $('lead').scrollTop = 0
+  if (sides.length) {
+    const heading = el('h2', '', total, el('span', '', 'Estimated value · ' + value))
+    const columns = ['Faction', 'Combat', 'Civilian', ...(unknown ? ['Unknown'] : []), 'Lost', 'Value']
+    const head = el('thead', '', el('tr', '', ...columns.map(label => el('th', '', label))))
+    const body = el('tbody', '', ...sides.map(side => {
+      const bar = el('i')
+      bar.style.width = 100 * side.ships / peak + '%'
+      bar.style.backgroundColor = color(side.id)
+      const row = el('th', '', el('span', 'tallyName', hex(color(side.id)), side.name))
+      row.scope = 'row'
+      const price = el('td', '', side.value)
+      if (side.credits) price.title = side.credits.toLocaleString('en-US') + ' Cr in recorded values'
+      const duty = (n, label) => el('td', 'duty', n, el('span', '', ' ' + label))
+      return el('tr', '', row, duty(side.military, 'combat'), duty(side.civil, 'civilian'),
+        unknown ? duty(side.unknown, 'unknown') : null,
+        el('td', 'lossCount', el('span', '', el('span', '', bar), el('b', '', side.ships))), price)
+    }))
+    const table = el('table', '', head, body)
+    table.setAttribute('aria-label', 'Ships lost between the factions in this report')
+    block.append(heading, table)
+    detail('models', 'Which ships were lost?', ...sides.map(side => el('p', '', el('b', '', side.name), ' · ', side.models)))
+  }
+  if (assaults.length) {
+    const surveyed = assaults.some(a => a.surveys.length)
+    const title = assaults.length + (assaults.length === 1 ? ' assault' : ' assaults') + ' in this report' +
+      (surveyed ? ' · Fleet surveys' : '')
+    detail('assaults', title,
+      ...(surveyed ? [el('p', 'muted', 'Surveys count warships in the sector at the time shown. Ships may arrive or leave between readings.')] : []),
+      ...assaults.map(a => el('div', 'attempt',
+        el('p', '', el('time', '', a.period), ' · ', el('b', '', a.faction), ' · ', a.text),
+        ...a.surveys.map(s => el('p', 'muted', el('time', '', s.time), ' · ', s.label, ' · ', s.counts)))))
+  }
+  return [block]
+}
+
+const originals = new Set()
+// A phone can place the map between the opening and the rest of an expanded story.
+function story(item) {
+  const original = originals.has(item.id), copy = original && item.original ? item.original : item
+  const period = coverage(item), paragraphs = (copy.body ?? '').split(/\n\s*\n/).filter(Boolean), ships = item.tag && forces(item)
+  const kick = el('p', item.mission ? 'kick mission' : 'kick', el('b', '', item.facts?.ongoing && kind(item) !== 'Contested sector' ? 'Developing ' + (item.tag === 'Battle' || item.tag === 'Losses' ? 'battle' : kind(item).toLowerCase()) : item.label ?? kind(item)),
+    el('span', '', item.where ?? reportLocation(item) ?? ''), el('time', '', period || (Number.isFinite(item.time) ? clock(item.time) : '')))
+  if (item.tag) kick.style.setProperty('--story', storyColor(item))
+  const heading = el('h1', copy.title.length > 75 ? 'long' : '', copy.title)
+  const source = item.source || (!item.status ? '' : item.original && !original ? item.editor || 'AI rewrite'
+    : item.status === 'failed' ? 'Original. The AI rewrite was unavailable.' : item.original ? 'Original' : '')
+  const byline = source || item.original ? el('p', 'links', source ? el('span', 'muted', source) : null,
+    item.original ? link(original ? 'Read AI rewrite' : 'Read original', () => {
+      original ? originals.delete(item.id) : originals.add(item.id)
+      render()
+    }, 'original') : null) : null
+  return {
+    top: [kick, heading, el('p', 'stand', paragraphs[0] ?? ''), item.stake ? el('p', 'stake', item.stake) : null],
+    rest: [...(ships ? [drawForces(ships)] : []), ...drawTimeline(item), ...paragraphs.slice(1).map(text => el('p', 'text', text)),
+      item.reward ? el('p', 'text', 'Reward: ' + item.reward) : null, ...drawCampaign(item), ...(item.tag && !ships ? drawFigure(item) : []),
+      ...drawNotes(item), ...drawDispatches(item), ...drawThread(item), ...drawParties(item), byline]
+  }
 }
 
 function drawTimeline(item) {
   const steps = (item.facts?.timeline ?? []).filter(s => Number.isFinite(s?.time) && s.text)
-  return steps.length ? [el('ol', 'timeline', ...steps.map(s => el('li', '', el('time', '', clock(s.time)), el('span', '', s.text))))] : []
+  return steps.length ? [el('ol', 'beats wide', ...steps.map(s => el('li', '', el('time', '', clock(s.time)), el('span', '', s.text))))] : []
 }
 
 // Supporting figures stay out of the story but within reach.
@@ -230,10 +306,10 @@ function drawNotes(item) {
 
 function drawDispatches(item) {
   if (!item.dispatches?.length) return []
-  return [el('section', 'dispatches', el('h3', '', item.tag === 'Contest' ? 'Reports in this story' : item.tag === 'Intel' ? 'Earlier attempts' : 'Battle reports included in these totals'),
+  return [section(item.tag === 'Contest' ? 'Reports in this story' : item.tag === 'Intel' ? 'Earlier attempts' : 'Battle reports included in these totals',
     ...item.dispatches.map(d => {
-      const node = el('details', '', el('summary', '', clock(d.time) + ' · ' + d.title),
-        el('p', 'copy', d.body), ...drawFigure(d), ...drawNotes(d))
+      const node = el('details', '', el('summary', '', el('time', '', clock(d.time)), ' ' + d.title),
+        el('p', 'text copy', d.body), ...drawFigure(d), ...drawNotes(d))
       node.dataset.report = d.id
       return node
     }))]
@@ -251,16 +327,13 @@ function drawParties(item) {
 function drawThread(item) {
   const earlier = item.thread ?? []
   if (!earlier.length) return []
-  return [el('div', 'thread', el('h3', '', 'Related reports'), ...earlier.map(e =>
-    button('', () => openAt(plain(e.location), e.id), el('time', '', clock(e.time)), el('span', '', e.title))))]
+  return [section('Related reports', el('ol', 'beats', ...earlier.map(e => el('li', '', el('time', '', clock(e.time)), link(e.title, () => openAt(plain(e.location), e.id), 'thread/' + e.id)))))]
 }
 
 function storyRow(item, {title = item.title, detail = reportLocation(item), action, marks = [], stake, value} = {}) {
-  const where = el('span', 'where', el('span', 'storyKind', kind(item)),
-    detail ? el('span', 'storyDetail', ' · ' + detail) : null)
-  const extras = stake || value ? el('span', 'storyExtras', stake, value) : null
   const row = button('row', action ?? (() => openAt(plain(item.location), item.id)),
-    el('span', 'title', title), el('span', 'facts', el('time', '', clock(item.time)), ...marks, where, extras))
+    el('span', 'kick', el('b', '', kind(item)), el('time', '', clock(item.time)), detail ? el('span', 'detail', detail) : null, stake,
+      marks.length || value ? el('span', 'end', ...marks, value) : null), el('span', 'title', title))
   row.style.setProperty('--story', storyColor(item))
   return row
 }
@@ -271,10 +344,40 @@ function drawRow(item, picked, nearby) {
   value.title = [articleNote(item), exactFigures(item)].filter(Boolean).join('\n')
   const stake = item.stake && el('span', 'stake', item.stake.length > 14 ? 'Local interest' : item.stake)
   if (stake) stake.title = item.stake
-  const row = storyRow(item, {action: () => nearby ? openAt(where, item.id) : openStory(item.id),
+  const row = storyRow(item, {action: () => nearby ? openAt(where, item.id) : picked && narrow.matches ? openStory(null) : openStory(item.id),
     marks: involved(item).map(id => hex(color(id))), stake: stake || null, value: value.textContent ? value : null})
+  row.dataset.key = 'story/' + item.id
   row.setAttribute('aria-pressed', picked)
   return row
+}
+
+// A small picture for the stories below the main one.
+function miniature(item) {
+  const f = item.facts ?? {}, sides = item.tag === 'War' && Object.entries(f.sides ?? {})
+  const bars = (list, format) => {
+    const peak = Math.max(1, ...list.map(([, n]) => n))
+    return rows(list.slice(0, 3).map(([id, n]) => gauge(title(id), n / peak, format(n), color(id))))
+  }
+  if (sides?.length) return [el('p', 'small text', 'Value of ships lost'), bars(sides.map(([id, s]) => [id, s.credits]), n => compact(n).replace(' Cr', ''))]
+  const losses = campaignStats(item)?.sides
+  if (losses?.length) return [el('p', 'small text', 'Ships lost'), bars(losses.map(s => [s.id, s.ships]), String)]
+  const shown = figure(item)
+  if (shown?.sides) return [el('p', 'small text', 'Ships lost'), bars(shown.sides.filter(s => s.id).map(s => [s.id, s.lost]), String)]
+  if (shown?.units) return [el('p', 'marks', ...shown.units.flatMap(u => Array.from({length: u.n}, () => hex(paint(u.id), u.outline))).slice(0, 24))]
+  if (shown?.bar) {
+    const total = shown.bar.reduce((n, b) => n + b.n, 0)
+    return [el('p', 'small text', item.tag === 'Contest' ? 'Who held it' : shown.legend.map(l => l.text + ' ' + l.value).join(' · ')), bar(shown.bar.map(b => [b.n / total, paint(b.id) ?? '#33425a']), 'tall')]
+  }
+  return []
+}
+function drawThree(items) {
+  $('three').replaceChildren(...items.map(item => {
+    const card = button('card', () => openStory(item.id), el('span', 'kick', el('b', '', kind(item)), el('time', '', clock(item.time)), el('span', 'detail', reportLocation(item) ?? '')),
+      el('span', 'title', item.title), item.stake ? el('span', 'stake', item.stake) : el('span', 'small text sum', (item.body ?? '').split(/\n\s*\n/)[0]), el('span', 'mini', ...miniature(item)))
+    card.dataset.key = 'story/' + item.id
+    card.style.setProperty('--story', storyColor(item))
+    return card
+  }))
 }
 
 function current() {
@@ -284,7 +387,7 @@ function current() {
     label: 'GalNet News', where: '', title: 'Nothing to report', body: 'No reports match in ' + span(state.hours) + '. Try All reports or a longer time range.'}}
   const near = nearbyReports(data.news, state.sector, galaxy?.byName)
   return {news: near ?? [], nearby: near !== null, lead: {label: 'Sector', where: ownerName(state.sector), title: state.sector,
-    body: 'No reports from this sector in ' + span(state.hours) + '.' + (near?.length ? ' The closest reports are listed below.' : '')}}
+    body: 'No reports from this sector in ' + span(state.hours) + '.' + (near?.length ? ' The closest reports are listed beside this one.' : '')}}
 }
 
 const seen = {}
@@ -296,235 +399,332 @@ function changed(part, value) {
   return true
 }
 
-function render() {
-  const {news, lead, nearby} = current()
-  const dispatch = opening !== null && lead.dispatches?.find(d => d.id === opening)
-  if (opening !== null && (lead.id === opening || dispatch)) {
-    opening = null
-    // A story about a war brings up the footing of the factions in it.
-    state.sides = belligerents(dispatch || lead, data.war)
-    Object.assign(state, {tab: state.sides.length ? 'war' : 'relations', faction: state.sides[0] ?? null})
+function drawNews(shown, news, nearby) {
+  const front = !listing(), inline = placeReports($, details, columns, front)
+  const lone = inline && !state.mission && state.id === null
+  const rest = $(inline ? 'leadRest' : 'lead')
+  if (changed('lead', [shown, inline, lone, originals.has(shown.id)])) {
+    const key = shown.id ?? shown.title, same = rest.dataset.report === String(key), above = rest.scrollTop
+    const open = new Set([...rest.querySelectorAll('details[open]')].map(d => d.dataset.report))
+    const parts = story(shown), back = shown.mission ? links(link('Back to the news', () => { state.mission = false; render() })) : null
+    $('lead').replaceChildren(...(inline ? [] : list([...parts.top, ...parts.rest, back])))
+    $('leadTop').replaceChildren(...(!inline || lone ? [] : list(parts.top)))
+    $('leadRest').replaceChildren(...(!inline || lone ? [] : list([...parts.rest, back])))
+    rest.dataset.report = key
+    if (same) for (const d of rest.querySelectorAll('details')) d.open = open.has(d.dataset.report)
+    rest.scrollTop = same ? above : 0
   }
-  const mission = state.mission && data.missions.find(m => m.tag.startsWith('Active'))
-  const shown = mission ? {...mission, tag: '', label: mission.tag, mission: true} : lead
-  if (changed('lead', shown)) {
-    const reader = $('lead')
-    const same = shown.id != null && reader.dataset.report === String(shown.id)
-    const top = reader.scrollTop
-    const open = new Set([...reader.querySelectorAll('details[open]')].map(d => d.dataset.report))
-    drawLead(shown)
-    reader.dataset.report = shown.id ?? ''
-    if (same) {
-      for (const d of reader.querySelectorAll('details')) d.open = open.has(d.dataset.report)
-      reader.scrollTop = top
-    }
+  if (front) {
+    const others = news.filter(item => item !== shown && item.id !== shown.id).slice(0, 3)
+    if (changed('three', others)) drawThree(others)
+    const all = Object.values((secret ? data.publicPlaces : data.places) ?? {}).reduce((a, b) => a + b, 0)
+    $('showAll').title = all ? 'Every report in ' + span(state.hours) : ''
+    return
   }
-  if (dispatch && !mission) {
-    const reader = $('lead')
-    const target = [...reader.querySelectorAll('details')].find(d => d.dataset.report === String(dispatch.id))
-    if (target) {
-      target.open = true
-      reader.scrollTop += target.getBoundingClientRect().top - reader.getBoundingClientRect().top - 12
-    }
+  const chosen = state.mission ? null : narrow.matches ? state.id : shown.id
+  if (changed('list', [news, chosen, nearby, state.sector, state.view, state.channel, state.hours, !!galaxy, narrow.matches])) {
+    const focused = $('list').contains(document.activeElement) && document.activeElement.dataset.key
+    const about = state.channel ? ' on ' + title(state.channel) : ''
+    $('listSummary').replaceChildren(...(state.sector ? [el('h2', '', state.sector), el('p', '', nearby ? 'No reports from this sector in ' + span(state.hours) + '. These are the closest ones.'
+        : ownerName(state.sector) + '. ' + news.length + (news.length === 1 ? ' report in ' : ' reports in ') + span(state.hours) + '.')]
+      : [el('h2', '', news.length + (state.view === 'major' ? ' major' : '') + (news.length === 1 ? ' report' : ' reports') + about), el('p', '', 'Newest first · ' + span(state.hours))]))
+    $('list').replaceChildren(...news.map(item => drawRow(item, chosen != null && item.id === chosen, nearby)))
+    if (!news.length) $('list').append(el('p', 'empty', nearby ? 'No reports from nearby sectors either.' : 'No reports to list.'))
+    if (focused) [...$('list').children].find(row => row.dataset.key === focused)?.focus({preventScroll: true})
   }
-  const picked = mission ? null : lead.id
-  if (changed('list', [news, picked, nearby, state.sector, !!galaxy])) {
-    const focus = document.activeElement?.closest?.('.row') ? [...$('list').children].indexOf(document.activeElement) : -1
-    const rows = news.map(item => drawRow(item, item.id !== undefined ? item.id === picked : item === lead, nearby))
-    $('list').replaceChildren(...rows)
-    if (!rows.length) $('list').append(el('p', '', nearby ? 'No reports from nearby sectors either.' : 'No reports to list.'))
-    if (focus >= 0) $('list').children[Math.min(focus, rows.length - 1)]?.focus({preventScroll: true})
-  }
-  const over = overlaid(), layer = over ? '' : state.layer
-  const panel = over || PANELS[layer], losses = layer === 'losses', trade = ['trade', 'empire'].includes(layer), planned = layer === 'plans'
-  const page = over || PAGES.includes(layer)
-  $('views').hidden = panel || !!state.sector
-  $('sector').hidden = panel || !state.sector
-  $('lead').hidden = $('list').hidden = !!panel
-  $('page').hidden = !page
-  $('risk').hidden = !trade
-  $('losses').hidden = !losses
-  $('plans').hidden = !planned
-  $('returnLosses').hidden = !lossReturn || panel
-  if (lossReturn) $('returnLosses').textContent = 'Back to ' + placeName(lossReturn.state)
-  $('stepBack').hidden = !state.trail.length
-  if (state.trail.length) $('stepBack').textContent = 'Back to ' + placeName(state.trail.at(-1).state)
-  $('directory').setAttribute('aria-pressed', state.directory && !state.profile)
-  if (page) {
-    $('page').setAttribute('aria-label', state.profile ? 'Faction profile' : over ? 'Factions' : LAYERS[layer])
-    if (pages) {
-      if (pages.draw(data) && lossScroll) scrollBack()
-    } else if (changed('page', 'missing')) $('pageSummary').replaceChildren(el('p', '', 'Restart the GalNet News server to load this page.'))
-  }
-  if (losses) drawLosses()
-  if (trade && risk) {
-    risk.draw(data)
-    if (data.risk && lossScroll) scrollBack()
-  }
-  if (planned && invasions) {
-    invasions.draw(data)
-    if (data.invasions && lossScroll) scrollBack()
-  }
-  $('sector').textContent = nearby ? 'Closest reports' : 'All reports here'
-  drawFilters()
-  for (const node of $('views').children) node.setAttribute('aria-pressed', node.dataset.view === state.view)
-  $('intel').hidden = !sensitive()
-  $('intel').textContent = secret ? 'Show intelligence' : 'Hide intelligence'
-  drawChannels()
-  drawTabs()
-  drawMap()
-  drawRelations()
-  drawYou()
-  drawWire()
-  $('time').textContent = clock(data.time)
-  $('edition').textContent = data.nextEdition ? 'Next edition ' + clock(data.nextEdition) : ''
-  $('edition').title = data.ai ? 'Local AI editing is on' : ''
 }
 
-for (const [view, label, rest] of [['front', 'Front', ' page'], ['major', 'Major'], ['all', 'All', ' reports']]) {
-  // Narrow columns drop the second word.
-  const node = button('', () => change({view}), label, rest && el('span', 'rest', rest))
-  node.dataset.view = view
-  $('views').append(node)
+// The panel of each layer, and the details that belong to it.
+const GROUPS = {lead: ['front', 'reports'], loss: ['losses'], page: ['page'], risk: ['risk'], plan: ['plans'], tie: ['ties']}
+const groupOf = () => overlaid() || PAGES.includes(state.layer) ? 'page' : {reports: 'lead', losses: 'loss', plans: 'plan', relations: 'tie'}[state.layer] ?? 'risk'
+const details = newsView.querySelector('.galaxy'), columns = newsView.querySelector('main')
+// Side by side, the details fill the second column. In one column they follow the open row.
+function place(group) {
+  const front = group === 'lead' && !listing()
+  newsView.dataset.page = front ? 'front' : overlaid() ? state.profile ? 'profile' : 'factions' : state.layer
+  for (const name of Object.keys(GROUPS)) for (const part of ['Top', 'Rest']) $(name + part).hidden = name !== group || (name === 'lead' && (front || !narrow.matches))
+  $('rail').hidden = !front
+  // My Empire keeps its map in sight above the list on a phone.
+  const above = narrow.matches && state.layer === 'empire' && !overlaid()
+  const home = $(above ? 'mapSlot' : 'upper')
+  if ($('chart').parentElement !== home) home.append($('chart'))
+  const near = narrow.matches && front
+  if (near ? $('lead').nextElementSibling !== $('you') : $('you').parentElement !== $('rail')) near ? $('lead').after($('you')) : $('rail').prepend($('you'))
+  const panel = $(GROUPS[group].at(-1)), row = narrow.matches && !front && panel.querySelector('.tr[aria-pressed=true],.row[aria-pressed=true]')
+  if (row) {
+    if (row.nextElementSibling !== details) row.after(details)
+  } else if (details.parentElement !== columns) columns.append(details)
+  details.classList.toggle('inline', !!row)
 }
+
+function render() {
+  const held = document.activeElement, spot = scrollY
+  owners = Object.fromEntries(Object.entries(data.owners ?? {}).map(([name, id]) => [plain(name), id]))
+  const {news, lead, nearby} = current()
+  const dispatch = opening !== null && lead.dispatches?.find(d => d.id === opening)
+  const arrived = opening !== null && (lead.id === opening || !!dispatch)
+  if (arrived) opening = null
+  const mission = state.mission && data.missions.find(m => m.tag.startsWith('Active'))
+  const shown = mission ? {...mission, tag: '', label: mission.tag, mission: true} : lead
+  const group = groupOf(), over = overlaid(), layer = over ? '' : state.layer
+  for (const [name, panels] of Object.entries(GROUPS)) for (const id of panels) $(id).hidden = name !== group
+  for (const [id, name] of [['lossControls', 'loss'], ['pageControls', 'page'], ['riskControls', 'risk'], ['planControls', 'plan'], ['tradeFilters', 'page']]) $(id).classList.toggle('off', name !== group)
+  let ready = true
+  if (group === 'lead') drawNews(shown, news, nearby)
+  if (group === 'page') {
+    $('page').setAttribute('aria-label', state.profile ? 'Faction profile' : over ? 'Factions' : LAYERS[layer])
+    if (pages) ready = pages.draw(data)
+    else if (changed('page', 'missing')) $('pageSummary').replaceChildren(el('p', '', 'Restart the GalNet News server to load this page.'))
+  }
+  if (group === 'loss') ready = drawLosses()
+  if (group === 'risk') { risk?.draw(data); ready = !!data.risk }
+  if (group === 'plan') { invasions?.draw(data); ready = !!data.invasions; $('planControls').hidden = secret || !data.invasions }
+  if (group === 'tie') drawRelations()
+  drawNav()
+  drawFilters()
+  drawChannels()
+  place(group)
+  drawMap(news, lead, nearby)
+  if (group === 'lead' && !listing()) { drawYou(); drawLatest(news, shown) }
+  $('time').textContent = clock(data.time)
+  $('edition').textContent = data.nextEdition ? 'Next edition ' + clock(data.nextEdition) : ''
+  $('edition').title = data.ai ? data.editor || 'Local AI editing is on' : ''
+  // Moving the details takes the focus and shortens the page for a moment.
+  if (held !== document.activeElement && held?.isConnected && details.contains(held)) held.focus({preventScroll: true})
+  if (restore && ready) scrollBack()
+  else if (narrow.matches && scrollY !== spot) scrollTo(0, spot)
+  if (dispatch && !mission) {
+    const target = [...newsView.querySelectorAll('#lead details,#leadRest details')].find(d => d.dataset.report === String(dispatch.id))
+    if (target) {
+      target.open = true
+      target.scrollIntoView({block: 'nearest'})
+    }
+  } else if (arrived && listing()) $('list').querySelector('[aria-pressed=true]')?.scrollIntoView({block: 'nearest'})
+}
+narrow.addEventListener('change', () => { if (!newsView.hidden) render() })
+
 // Whatever narrows the page, in one place. Each filter can be removed on its own.
 function activeFilters() {
   if (overlaid()) return []
-  const {layer} = state, panel = PANELS[layer], sector = state[panel ?? 'sector']
-  const faction = layer === 'plans' ? chosen() : layer === 'supply' ? operator() : state.channel
-  const narrow = (key, text) => layer === 'supply' && state.trade[key] && {text, without: {}, clear: () => { state.trade = {...state.trade, [key]: NO_TRADE[key]}; render() }}
-  const everyone = {channel: '', faction: null, sides: [], expanded: null}
-  const local = {losses: filterLosses, trade: risk?.filter, empire: risk?.filter, plans: invasions?.filter}[layer] ?? pages?.filter
+  const {layer} = state, panel = PANELS[layer], sector = sectorFilter()
+  const faction = layer === 'supply' ? operator() : state.channel
+  const limit = (key, text) => layer === 'supply' && state.trade[key] && {text, without: {}, clear: () => { state.trade = {...state.trade, [key]: NO_TRADE[key]}; render() }}
+  const everyone = {channel: ''}
   return [
     faction && {text: title(faction), id: faction, without: everyone, clear: () => layer === 'supply' ? pickOperator('') : change(everyone)},
-    sector && {text: sector, without: {[panel ?? 'sector']: ''}, clear: () => panel ? local(sector) : change({sector: ''})},
-    narrow('ware', pages?.ware(state.trade.ware)),
-    narrow('search', '“' + state.trade.search + '”'),
-    narrow('credits', 'At least ' + compact(state.trade.credits)),
-    narrow('units', 'At least ' + state.trade.units.toLocaleString('en-US') + ' units'),
-    narrow('calm', 'No riskier than average')
+    sector && {text: sector, without: {[panel]: ''}, clear: () => change({[panel]: ''})},
+    limit('ware', pages?.ware(state.trade.ware)),
+    limit('search', '“' + state.trade.search + '”'),
+    limit('credits', 'At least ' + compact(state.trade.credits)),
+    limit('units', 'At least ' + state.trade.units.toLocaleString('en-US') + ' units'),
+    limit('calm', 'No riskier than average')
   ].filter(Boolean)
 }
 function drawFilters() {
-  const active = activeFilters(), bar = $('filters')
-  bar.hidden = !active.length
-  if (!changed('filters', [state.layer, active.map(f => f.text)])) return
-  const held = bar.contains(document.activeElement)
+  const active = activeFilters(), strip = $('filters'), last = state.trail.at(-1)
+  const back = last ? 'Back to ' + placeName(last.state) : state.layer === 'reports' && !overlaid() && !listing() && state.id !== null ? 'Back to the top story' : ''
+  strip.hidden = !active.length && !back
+  if (!changed('filters', [state.layer, back, active.map(f => f.text)])) return
+  const held = strip.contains(document.activeElement)
   const chips = active.map(({text, id, clear}) => {
     const node = button('chip', clear, id ? hex(color(id)) : null, el('span', '', text), el('b', '', '×'))
     node.title = 'Remove this filter'
     node.setAttribute('aria-label', text + '. Remove this filter')
     return node
   })
-  if (active[0]?.id) {
-    const more = button('link', () => openProfile(activeFilters()[0].id), 'Profile')
-    more.title = 'Open the profile of ' + fullName(active[0].id)
-    chips.push(more)
-  }
-  if (active.length > 1) chips.push(button('link', () => {
+  if (back) chips.unshift(link(back, last ? stepBack : () => change({}), 'back'))
+  if (active[0]?.id) chips.push(link('Faction profile', () => openProfile(activeFilters()[0].id)))
+  if (active.length > 1) chips.push(link('Clear all', () => {
     if (state.layer === 'supply') state.trade = NO_TRADE
     change(Object.assign({}, ...activeFilters().map(f => f.without)))
-    render()
-  }, 'Clear all'))
-  bar.replaceChildren(...chips)
+  }))
+  strip.replaceChildren(...chips)
   if (held) (chips[0] ?? $('chapters').firstChild).focus({preventScroll: true})
 }
-$('hours').onchange = () => {
-  state.hours = $('hours').value
+
+function setHours(hours) {
+  state.hours = hours
+  render()
   refresh()
+}
+$('hours').onchange = () => setHours($('hours').value)
+for (const option of $('hours').options) {
+  const node = button('', () => setHours(option.value), option.value + 'h')
+  node.dataset.hours = option.value
+  node.title = 'The last ' + option.textContent
+  $('ranges').append(node)
 }
 // Any faction can run a station, but only the major ones are channels.
 const operator = () => state.trade.owner || state.channel
 function pickOperator(id) {
   const channel = data.factions.some(f => f.id === id) ? id : ''
-  change({channel, faction: null, sides: [], expanded: null})
+  change({channel})
   state.trade = {...state.trade, owner: channel ? '' : id}
   render()
 }
+function pickChannel(id) {
+  // The front page and the lists of reports have no room for two filters at once.
+  change({channel: state.channel === id ? '' : id, ...(state.layer === 'reports' ? {sector: ''} : {})})
+}
 
 function drawChannels() {
-  const rows = [...data.factions].sort((a, b) => b.sectors - a.sectors)
-  const held = rows.reduce((n, r) => n + r.sectors, 0), all = sectorTally(data.owners, held)
-  if (!changed('channels', [rows.map(r => [r.id, r.sectors]), all, state.channel])) return
-  const entry = (id, code, name, sectors, tint) => {
-    const node = button('', () => change({channel: state.channel === id ? '' : id, sector: '', faction: null, sides: [], expanded: null}),
-      el('span', '', el('b', '', code), el('small', '', String(sectors))), el('i'))
-    node.style.flex = id ? sectors + ' 0 2.900rem' : '0 0 4rem'
-    node.style.setProperty('--faction', tint)
-    node.setAttribute('aria-pressed', state.channel === id)
-    node.title = id ? name + ', ' + sectors + (sectors === 1 ? ' sector' : ' sectors') : all.text
-    return node
+  const sides = [...data.factions].sort((a, b) => b.sectors - a.sectors)
+  const held = sides.reduce((n, r) => n + r.sectors, 0), all = sectorTally(data.owners, held)
+  const minor = Object.values(data.owners ?? {}).filter(id => id !== 'ownerless' && !sides.some(r => r.id === id))
+  if (changed('channels', [sides.map(r => [r.id, r.sectors]), all, state.channel, minor.length])) {
+    const entry = (id, short, name, sectors, tint) => {
+      const node = button('', () => id ? pickChannel(id) : change({channel: ''}), el('b', '', short), el('span', '', String(sectors)))
+      node.style.flex = id ? Math.max(sectors, 1) + ' 0 3.6rem' : '0 0 5rem'
+      node.style.setProperty('--faction', tint)
+      node.setAttribute('aria-pressed', state.channel === id)
+      node.title = id ? name + ', ' + sectors + (sectors === 1 ? ' sector' : ' sectors') : all.text
+      return node
+    }
+    const focus = [...$('channels').children].indexOf(document.activeElement)
+    $('channels').className = state.channel ? 'filtered' : ''
+    $('channels').replaceChildren(entry('', 'All', 'All factions', all.total, '#e9eef5'),
+      ...sides.map(r => entry(r.id, code(r.id), fullName(r.id), r.sectors, color(r.id))))
+    if (focus >= 0) $('channels').children[focus]?.focus()
+    const others = new Set(minor).size
+    $('directory').firstElementChild.textContent = others ? others + ' more' : 'Factions'
+    $('directory').lastElementChild.textContent = others ? minor.length + ' held' : ''
+    const option = (value, label) => {
+      const node = el('option', '', label)
+      node.value = value
+      return node
+    }
+    if (document.activeElement !== $('channelPick')) $('channelPick').replaceChildren(option('', 'All factions'), ...sides.map(r => option(r.id, title(r.id))), option('more', 'Other factions…'))
   }
-  const focus = [...$('channels').children].indexOf(document.activeElement)
-  $('channels').className = state.channel ? 'filtered' : ''
-  $('channels').replaceChildren(entry('', 'All', 'All channels', all.total, '#e9eef5'),
-    ...rows.map(r => entry(r.id, blocs[r.id][0], blocs[r.id][1], r.sectors, blocs[r.id][2])))
-  if (focus >= 0) $('channels').children[focus]?.focus()
+  if (document.activeElement !== $('channelPick')) $('channelPick').value = state.channel
+  $('directory').setAttribute('aria-pressed', state.directory && !state.profile)
 }
-
+$('channelPick').onchange = () => {
+  const id = $('channelPick').value
+  $('channelPick').blur()
+  if (id === 'more') openDirectory()
+  else change({channel: id, ...(state.layer === 'reports' ? {sector: ''} : {})})
+}
 $('channels').addEventListener('wheel', event => {
-  const bar = $('channels')
-  if (bar.scrollWidth <= bar.clientWidth || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
+  const strip = $('channels')
+  if (strip.scrollWidth <= strip.clientWidth || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
   event.preventDefault()
-  bar.scrollLeft += event.deltaY
+  strip.scrollLeft += event.deltaY
 }, {passive: false})
 
-/* ---------- Losses ---------- */
+/* ---------- Moving between pages ---------- */
 
-let ledger = null
-// Go back to the panel or profile a story was opened from, just as it was.
-function goBack() {
-  Object.assign(state, lossReturn.state)
-  $('hours').value = state.hours
-  $('split').value = state.split
-  $('riskRank').value = state.riskRank
-  lossScroll = lossReturn.top
-  lossReturn = opening = null
-  reload()
-}
 function reload() {
-  if (PANELS[state.layer]) lastPage[chapterOf(state.layer)] = state.layer
+  lastPage[chapterOf(state.layer)] = state.layer
   render()
   if (data !== demo) refresh()
 }
 function selectLayer(layer) {
-  if (state.layer === layer && !overlaid()) return
-  if (lossReturn?.state.layer === layer && !lossReturn.state.profile && !lossReturn.state.directory) return goBack()
-  if (PANELS[layer] && state.layer !== layer) state[PANELS[layer]] = PANELS[state.layer] ? state[PANELS[state.layer]] : state.sector
+  if (layer === 'reports') {
+    // News always leads back to the front page.
+    Object.assign(state, {view: 'front', sector: '', id: null, mission: false})
+  } else if (state.layer === layer && !overlaid()) return
+  else if (PANELS[layer]) state[PANELS[layer]] = sectorFilter()
   Object.assign(state, {layer, profile: null, directory: false, trail: []})
-  lossScroll = null
+  restore = null
   reload()
+  if (narrow.matches) scrollTo(0, 0)
 }
-// Go somewhere that has a way back: a profile, the directory, or a page opened from one of them.
+// Go somewhere that has a way back: a profile, the directory, or a page opened from a list.
 function visit(next) {
-  state.trail = [...state.trail, {state: {...state}, top: scrolled(), lossReturn}]
+  const {trail, ...now} = state
+  state.trail = [...trail, {state: now, top: scrolled()}].slice(-12)
   Object.assign(state, {mission: false, profile: null, directory: false}, next)
-  lossReturn = lossScroll = null
+  restore = null
   reload()
-  if (matchMedia('(max-width:900px)').matches) $('sections').scrollIntoView({block: 'nearest'})
+  if (narrow.matches && opening === null) scrollTo(0, 0)
 }
 function stepBack() {
   const last = state.trail.at(-1)
   if (!last) return
   // The time range belongs to the whole page.
-  Object.assign(state, last.state, {hours: state.hours})
-  lossScroll = last.top
-  lossReturn = last.lossReturn
+  Object.assign(state, last.state, {hours: state.hours, trail: state.trail.slice(0, -1)})
+  $('split').value = state.split
+  $('riskRank').value = state.riskRank
+  restore = last.top
+  opening = null
   reload()
 }
 function openProfile(id) {
   if (id && state.profile !== id) visit({profile: id})
 }
-$('directory').onclick = () => {
-  if (state.directory && !state.profile) return stepBack()
+function openDirectory() {
+  if (state.directory && !state.profile) return state.trail.length ? stepBack() : selectLayer(state.layer)
   visit({directory: true, search: ''})
   // On a phone, the keyboard would cover the list.
   if (pointer.matches) $('pageSearch').focus({preventScroll: true})
 }
-$('returnLosses').onclick = goBack
-$('stepBack').onclick = stepBack
-$('relationProfile').onclick = () => openProfile(relationFocus())
-for (const [exchange, label] of [[false, 'Losses'], [true, 'Exchange']]) {
+$('directory').onclick = openDirectory
+$('showAll').onclick = () => change({view: 'all'})
+$('showMajor').onclick = () => change({view: 'major'})
+
+const ICONS = {
+  News: 'M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12.500h7M7 16h4',
+  Combat: 'M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0M12 2v6M12 16v6M2 12h6M16 12h6',
+  Economy: 'M4 20V11l5 3v-3l5 3V5h5v15zM8 17h2M13 17h2',
+  Empire: 'M12 3l8 4.500v9L12 21l-8-4.500v-9zM12 8.500l3 5.500-3-1.200L9 14z',
+  Map: 'M8 4l4 2.300v4.600L8 13.200 4 10.900V6.300zM16 10.800l4 2.300v4.600L16 20l-4-2.300v-4.600z'
+}
+const icon = name => draw('svg', {viewBox: '0 0 24 24', 'aria-hidden': 'true'}, draw('path', {d: ICONS[name]}))
+const openChapter = name => { if (name === 'News' || overlaid() || chapterOf(state.layer) !== name) selectLayer(lastPage[name]) }
+for (const name of Object.keys(CHAPTERS)) {
+  const node = button('', () => openChapter(name), name), dock = button('', () => openChapter(name), icon(name.replace('My ', '')), name.replace('My ', ''))
+  node.dataset.name = dock.dataset.name = name
+  $('openMap').before(node)
+  $('dock').append(dock)
+}
+// The full map has the same navigation, made of links.
+function mapNav() {
+  const [chapters, dock] = ['chapters', 'dock'].map(id => mapRoot.getElementById(id))
+  for (const name of Object.keys(CHAPTERS)) for (const [nav, ...label] of [[chapters, name], [dock, icon(name.replace('My ', '')), name.replace('My ', '')]]) {
+    const node = el('a', '', ...label)
+    node.dataset.name = name
+    nav.append(node)
+  }
+  for (const [nav, ...label] of [[chapters, 'Full map'], [dock, icon('Map'), 'Map']]) {
+    const node = el('a', '', ...label)
+    node.href = '/map'
+    node.setAttribute('aria-current', 'page')
+    nav.append(node)
+  }
+}
+const dockMap = el('a', '', icon('Map'), 'Map')
+dockMap.href = '/map'
+$('dock').append(dockMap)
+function drawNav() {
+  const chapter = chapterOf(state.layer), over = overlaid(), news = state.layer === 'reports' && !over
+  for (const node of newsView.querySelectorAll('#chapters button,#dock button')) {
+    if (node.dataset.name === chapter && !state.directory) node.setAttribute('aria-current', 'page')
+    else node.removeAttribute('aria-current')
+  }
+  // Reports have their editions where the other sections have their pages.
+  const tabs = over ? [] : news ? listing() ? Object.entries(EDITIONS) : [] : CHAPTERS[chapter].length > 1 ? CHAPTERS[chapter].map(layer => [layer, LAYERS[layer]]) : []
+  if (changed('layers', tabs)) $('layers').replaceChildren(...tabs.map(([key, label]) => {
+    const node = button('', () => news ? change({view: key, ...(key === 'front' ? {sector: ''} : {})}) : selectLayer(key), label)
+    node.dataset.layer = key
+    return node
+  }))
+  for (const node of $('layers').children) {
+    const on = node.dataset.layer === (news ? state.sector ? '' : state.view : state.layer)
+    if (on && !node.hasAttribute('aria-current') && narrow.matches) queueMicrotask(() => node.scrollIntoView({inline: 'nearest', block: 'nearest'}))
+    on ? node.setAttribute('aria-current', 'page') : node.removeAttribute('aria-current')
+  }
+  $('layers').hidden = !tabs.length
+  $('sub').hidden = !tabs.length && !(state.directory && !state.profile)
+  for (const node of $('ranges').children) node.setAttribute('aria-pressed', node.dataset.hours === state.hours)
+  $('hours').value = state.hours
+  $('intel').hidden = !sensitive()
+  $('intel').textContent = secret ? 'Show intelligence' : 'Hide intelligence'
+}
+
+/* ---------- Losses ---------- */
+
+let ledger = null, lossSpot = ''
+for (const [exchange, label] of [[false, 'Lost'], [true, 'Lost and destroyed']]) {
   const node = button('', () => { state.exchange = exchange; render() }, label)
   node.dataset.mode = exchange ? 'exchange' : 'losses'
   $('lossMode').append(node)
@@ -539,138 +739,94 @@ $('split').onchange = () => { state.split = $('split').value; render() }
 function filterLosses(name) {
   state.lossSector = state.lossSector === name ? '' : name
   render()
-  if (matchMedia('(max-width:900px)').matches) $('tools').scrollIntoView()
 }
 const lossLabel = row => state.metric === 'count' ? row.count.toLocaleString('en-US') : amount(row)
+const lossShort = row => state.metric === 'count' ? row.count.toLocaleString('en-US') : !row.count ? '0' : amount(row).replace(' Cr', '')
 const lossDetail = row => !row.count ? 'none recorded' : toll(row) + ' · ' + (row.credits ?
   (row.unpriced ? 'at least ' : '') + row.credits.toLocaleString('en-US') + ' Cr' : 'value unknown')
 const partName = id => state.split === 'sector' ? id : state.split === 'attacker' ? fullName(id)
-  : ({station: 'Station', unknown: 'Unknown class', s: 'S', m: 'M', l: 'L', xl: 'XL'})[id] ?? id
+  : ({station: 'Stations', unknown: 'Unknown class', s: 'S ships', m: 'M ships', l: 'L ships', xl: 'XL ships'})[id] ?? id
+const muted = text => el('span', 'muted', text)
 
-function lossRow(row, peak) {
-  const {id, parts} = row
-  const open = state.expanded === id || !!state.channel && state.expanded === null
-  const shade = i => mix(color(id), [1, .73, .48][i] ?? .32)
-  const track = el('span', 'lossTrack')
-  for (const [i, part] of lossSegments(parts, state.metric).entries()) {
-    const segment = el('i')
-    segment.style.width = 100 * part[state.metric] / peak + '%'
-    segment.style.background = shade(i)
-    segment.title = (part.other ? 'Other (' + part.other + ')' : partName(part.id)) + ' · ' + lossDetail(part)
-    track.append(segment)
+function lossPage() {
+  const {channel, lossSector: sector, metric, split, exchange} = state
+  const {rows: sides, peak, total, roles, largest, contested} = ledger, name = id => id === 'player' ? 'You' : fullName(id)
+  const id = picked('losses', sides.map(row => row.id), channel), open = sides.find(row => row.id === id)
+  const shade = (id, i) => mix(color(id), [1, .73, .48][i] ?? .32)
+  const parts = row => bar(lossSegments(row.parts, metric).map((part, i) => [part[metric] / peak, shade(row.id, i), (part.other ? 'Other (' + part.other + ')' : partName(part.id)) + ' · ' + lossDetail(part)]))
+  const extra = []
+  if (largest) {
+    const model = largest.model || (largest.hull === 'unknown' ? 'Ship' : largest.hull.toUpperCase() + ' ship')
+    const line = el('p', 'fact', muted('Costliest ship '), who(largest.owner, model), ' ' + compact(largest.credits))
+    line.title = [fullName(largest.owner), model, largest.code, largest.sector, largest.credits.toLocaleString('en-US') + ' Cr'].join(' · ')
+    extra.push(line)
   }
-  const toggle = button(state.exchange ? 'lossRow exchange' : 'lossRow', () => {
-    state.expanded = open ? '' : id
-    render()
-  }, el('span', 'lossName', hex(color(id)), id === 'player' ? 'You' : shortName(id)))
-  if (state.exchange) {
-    const half = (side, left) => {
-      const fill = el('i')
-      fill.style.width = 100 * side[state.metric] / peak + '%'
-      fill.style.background = left ? mix(color(id), .68) : color(id)
-      return el('span', left ? 'half left' : 'half', fill)
-    }
-    toggle.append(el('span', 'exchangeBars', el('span', '', lossLabel(row)), half(row, true),
-      half(row.destroyed, false), el('span', '', lossLabel(row.destroyed))))
-  } else toggle.append(track, el('span', 'lossAmount', lossLabel(row)))
-  toggle.title = fullName(id) + ' · Lost ' + lossDetail(row) + ' · Destroyed ' + lossDetail(row.destroyed)
-  toggle.dataset.key = id
-  toggle.setAttribute('aria-expanded', open)
-  toggle.setAttribute('aria-label', toggle.title)
-  const node = el('div', 'lossEntry', toggle)
-  if (!open) return node
-  const about = button('link', () => openProfile(id), 'Profile')
-  about.title = 'Open the profile of ' + fullName(id)
-  const detail = el('div', 'lossParts', about, el('p', '', row.count ? 'Lost ' + toll(row) + ' · ' + amount(row) : 'No recorded losses'),
-    el('p', '', row.destroyed.count ? 'Destroyed ' + toll(row.destroyed) + ' · ' + amount(row.destroyed) : 'No confirmed kills'))
-  if (state.exchange) {
-    const priced = !row.unpriced && !row.destroyed.unpriced
-    const balance = row.destroyed[state.metric] - row[state.metric]
-    const magnitude = state.metric === 'credits' ? compact(Math.abs(balance)) : Math.abs(balance) + (Math.abs(balance) === 1 ? ' asset' : ' assets')
-    detail.append(el('p', '', state.metric === 'credits' && !priced ? 'Incomplete valuations' :
-      !balance ? 'Equal exchange' : (balance > 0 ? 'Destroyed ' : 'Lost ') + magnitude + ' more than ' + (balance > 0 ? 'lost' : 'destroyed')))
+  if (!sector && contested && galaxy?.byName.has(contested.id)) {
+    const line = el('p', 'fact', muted('Most contested '), link(contested.id, () => filterLosses(contested.id), 'contested'), ' ' + contested.count + (contested.count === 1 ? ' loss' : ' losses'))
+    line.title = 'Most losses to identified opponents · ' + lossDetail(contested)
+    extra.push(line)
   }
-  for (const [i, part] of (state.exchange ? [] : parts).entries()) {
-    const link = state.split === 'sector' && galaxy?.byName.has(part.id)
-    const line = link ? button('lossPart', () => filterLosses(part.id)) : el('div', 'lossPart')
-    if (link) line.dataset.key = id + '/' + part.id
-    line.append(hex(shade(i)), el('span', '', partName(part.id)), el('span', '', lossLabel(part)))
-    line.title = lossDetail(part)
-    detail.append(line)
+  const detail = () => {
+    const priced = !open.unpriced && !open.destroyed.unpriced, balance = open.destroyed[metric] - open[metric]
+    const gap = metric === 'credits' ? compact(Math.abs(balance)) : Math.abs(balance) + (Math.abs(balance) === 1 ? ' asset' : ' assets')
+    const verdict = metric === 'credits' && !priced ? 'Incomplete valuations' : !balance ? 'Equal exchange' : (balance > 0 ? 'Destroyed ' : 'Lost ') + gap + ' more than it ' + (balance > 0 ? 'lost' : 'destroyed')
+    const stories = lossStories(secret ? withoutIntel(data.lossReports ?? []) : data.lossReports ?? [], id, sector), listed = open.parts.slice(0, 10), most = Math.max(1, listed[0]?.[metric] ?? 0)
+    return {top: [el('p', 'kicker', who(id, name(id))), el('h1', '', open.count ? lossLabel(open) + ' lost' : 'No recorded losses'), el('p', 'text', (open.count ? toll(open) + ' destroyed. ' : '') + verdict + '.')],
+      rest: [listed.length ? section({sector: 'Where it lost them', attacker: 'Who destroyed them', hull: 'What it lost'}[split], rows(listed.map((part, i) => {
+          const label = split === 'attacker' ? who(part.id === 'unknown' ? 'ownerless' : part.id, partName(part.id)) : partName(part.id), known = split === 'sector' && galaxy?.byName.has(part.id)
+          const line = gauge(label, part[metric] / most, lossShort(part), shade(id, Math.min(i, 2)), known && (() => { if (sector !== part.id) filterLosses(part.id) }), 'part/' + part.id)
+          line.title = lossDetail(part)
+          return line
+        })), open.parts.length > listed.length ? el('p', 'fine', 'And ' + (open.parts.length - listed.length) + ' more.') : null) : null,
+        facts([['Lost', open.count ? toll(open) + ', ' + amount(open) : 'Nothing recorded'], ['Destroyed', open.destroyed.count ? toll(open.destroyed) + ', ' + amount(open.destroyed) : 'No confirmed kills']]),
+        section('Top reports by value', stories.length ? el('div', 'stories', ...stories.map(item => lossStory(item, id, sector))) : el('p', 'text', 'No matching battle reports yet.')),
+        links(link('Faction profile', () => openProfile(id), 'profile/' + id))]}
   }
-  node.append(detail)
-  return node
+  const since = data.war?.since, partial = Number.isFinite(since) && since > data.time - Number(data.hours) * 3600
+  const plainColumns = [{name: 'Faction', width: 'minmax(0,1.3fr)', cls: 'name'}, {name: metric === 'count' ? 'Lost' : 'Lost, Cr', width: 'minmax(0,2.2fr)', cls: 'val'}, {name: 'Ships', width: '4.4rem', cls: 'r'}, {name: 'Stations', width: '4.8rem', cls: 'r opt'}, {name: metric === 'count' ? 'Destroyed' : 'Destroyed, Cr', width: '6.8rem', cls: 'r'}]
+  const both = [{name: 'Faction', width: 'minmax(0,1.3fr)', cls: 'name'}, {name: 'Lost', width: '5.4rem', cls: 'r'}, {name: '', width: 'minmax(0,2fr)', cls: 'bar'}, {name: 'Destroyed', width: '5.4rem'}, {name: metric === 'count' ? 'Balance' : 'Balance, Cr', width: '6.4rem', cls: 'val r'}]
+  const net = row => {
+    const n = row.destroyed[metric] - row[metric]
+    return metric === 'credits' && (row.unpriced || row.destroyed.unpriced) ? muted('Unknown') : n ? (n > 0 ? '+' : '−') + (metric === 'count' ? Math.abs(n) : compact(Math.abs(n)).replace(' Cr', '')) : muted('Even')
+  }
+  return {title: total.count ? total.credits ? (total.unpriced ? 'At least ' : '') + compact(total.credits) + ' lost' : 'Losses of unknown value' : 'No recorded losses', scope: partial ? 'Records start ' + clock(since) : null,
+    lines: [total.count ? toll(total) + ' destroyed' + (total.unpriced ? ', ' + total.unpriced + ' unpriced' : '') + '. ' + (total.ships ? roles.military + ' military and ' + roles.civilian + ' civilian' + (roles.unknown ? ', ' + roles.unknown + ' unclassified' : '') + '.' : '') : null],
+    extra, about: ['Values are estimates at average prices. ≥ means that some losses have no known price.', exchange ? 'Left is what a faction lost. Right is what it destroyed.' : 'Bars show the three largest parts and the rest.',
+      partial && 'The first loss on record is from ' + clock(since) + '. Anything earlier is unknown.'],
+    columns: exchange ? both : plainColumns,
+    rows: sides.map(row => ({key: row.id, open: row === open, pick: () => pick('losses', row.id, row === open), title: name(row.id) + ' · Lost ' + lossDetail(row) + ' · Destroyed ' + lossDetail(row.destroyed),
+      cells: exchange ? [who(row.id, name(row.id)), lossShort(row), tools.halves(peak, [row[metric], mix(color(row.id), .6)], [row.destroyed[metric], color(row.id)]), lossShort(row.destroyed), net(row)]
+        : [who(row.id, name(row.id)), el('span', 'meter', el('b', '', lossShort(row)), parts(row)), row.ships ? String(row.ships) : muted('0'), row.stations ? String(row.stations) : muted('0'), row.destroyed.count ? lossShort(row.destroyed) : muted('0')],
+      note: exchange ? 'Lost ' + lossShort(row) + ', destroyed ' + lossShort(row.destroyed) : toll(row) + (row.destroyed.count ? ' · destroyed ' + lossShort(row.destroyed) : '')})),
+    none: !data.war?.losses && data !== demo ? 'Waiting for loss data…' : 'No recorded losses here in ' + span(state.hours) + '.', ...(open && detail())}
 }
 
 function drawLosses() {
   for (const node of $('metrics').children) node.setAttribute('aria-pressed', node.dataset.metric === state.metric)
-  const {channel, lossSector, metric, split, expanded, exchange} = state
+  const {channel, lossSector, metric, split, exchange} = state, losses = data.war?.losses
   for (const node of $('lossMode').children) node.setAttribute('aria-pressed', (node.dataset.mode === 'exchange') === exchange)
-  $('split').hidden = exchange
-  $('lossGuide').textContent = exchange ? '← Lost   /   Destroyed →' : 'Top 3 + Other'
-  const groups = data.war?.losses
-  const since = data.war?.since
-  const partial = Number.isFinite(since) && since > data.time - Number(data.hours) * 3600
-  if (changed('losses', [data.run, data.hours, since, partial, groups, channel, lossSector, metric, split, expanded, exchange, !!galaxy])) {
-    ledger = lossSummary(groups ?? [], state)
-    const {rows, peak, total, roles, largest, contested} = ledger
-    const summary = $('lossSummary'), chart = $('lossChart')
-    const focused = chart.contains(document.activeElement) && document.activeElement.dataset.key
-    const more = about('losses', 'Values are estimates at average prices. ≥ means that some losses have no known price.',
-      exchange ? 'Left is what a faction lost. Right is what it destroyed.' : 'Bars show the three largest parts and the rest. Select a faction for all of them.',
-      partial && 'The first loss on record is from ' + clock(since) + '. Anything earlier is unknown.')
-    summary.replaceChildren(partial ? el('div', 'lossScope', 'Records start ' + clock(since)) : '')
-    if (total.count) {
-      const sum = el('h3', '', total.credits ? (total.unpriced ? 'At least ' : '') + compact(total.credits) : 'Value unknown')
-      sum.title = lossDetail(total)
-      summary.append(sum, el('p', '', toll(total) + ' destroyed' + (total.unpriced ? ' · ' + total.unpriced + ' unpriced' : '')))
-      if (total.ships) summary.append(el('p', 'lossRoles', roles.military + ' military · ' + roles.civilian + ' civilian' +
-        (roles.unknown ? ' · ' + roles.unknown + ' unclassified' : '')))
-      if (largest) {
-        const name = largest.model || (largest.hull === 'unknown' ? 'Ship' : largest.hull.toUpperCase() + ' ship')
-        const line = el('div', 'lossFact', el('span', '', 'Costliest ship'), hex(color(largest.owner)),
-          el('b', '', name), el('span', '', compact(largest.credits)))
-        line.title = [fullName(largest.owner), name, largest.code, largest.sector,
-          largest.credits.toLocaleString('en-US') + ' Cr'].join(' · ')
-        summary.append(line)
-      }
-      if (!lossSector && contested && galaxy?.byName.has(contested.id)) {
-        const line = button('lossFact', () => filterLosses(contested.id), el('span', '', 'Most contested'),
-          el('b', '', contested.id), el('span', '', contested.count + (contested.count === 1 ? ' loss' : ' losses')))
-        line.title = 'Most losses to identified opponents · ' + lossDetail(contested)
-        summary.append(line)
-      }
-    }
-    summary.append(more)
-    chart.replaceChildren(...rows.map(row => lossRow(row, peak)))
-    if (!rows.length) chart.append(el('p', 'lossEmpty', !groups && data !== demo ? 'Waiting for loss data…' :
-      'No recorded losses here in ' + span(state.hours) + '.'))
-    if (focused) [...chart.querySelectorAll('button')].find(b => b.dataset.key === focused)?.focus({preventScroll: true})
+  $('lossControls').hidden = !losses
+  if (changed('losses', [data.run, data.hours, data.war?.since, losses, data.lossReports, secret, channel, lossSector, metric, split, exchange, state.picks, narrow.matches, !!galaxy])) {
+    ledger = lossSummary(losses ?? [], state)
+    const spot = [lossSector, channel, exchange].join('|')
+    write('loss', data === demo ? {lines: ['This page needs a live game.']} : lossPage(), {moved: spot !== lossSpot})
+    lossSpot = spot
   }
-  const stories = lossStories(secret ? withoutIntel(data.lossReports ?? []) : data.lossReports ?? [], channel, lossSector)
-  if (changed('lossStories', [stories, channel, lossSector])) drawLossStories(stories, channel, lossSector)
-  if (groups && lossScroll) scrollBack()
+  return !!losses
 }
 
-function drawLossStories(stories, channel, lossSector) {
-  $('lossHead').textContent = channel ? 'Top reports by ' + shortName(channel) + ' losses' : 'Top reports by value lost'
-  const links = stories.map(item => {
-    const value = el('span', 'worth', amount(item))
-    value.title = [lossSector, channel && fullName(channel), item.credits.toLocaleString('en-US') + ' Cr'].filter(Boolean).join(' · ')
-    const label = channel ? blocs[channel][0] + ' lost' : lossSector ? 'Sector losses' : 'Combined losses'
-    const sides = Object.keys(item.facts.sides ?? {})
-    // War headlines may quote just one side while this list ranks both.
-    const sectors = Object.keys(item.facts.breakdown ?? {})
-    const place = lossSector || (sectors.length === 1 ? sectors[0] : '')
-    const title = item.tag === 'War' && sides.length === 2
-      ? sides.map(shortName).join(' vs ') + (place ? ' in ' + place : sectors.length ? ' · ' + sectors.length + ' sectors' : '')
-      : item.title
-    const link = storyRow(item, {title, detail: label, value,
-      action: () => openAt(lossSector || plain(item.location), item.id)})
-    link.title = item.title
-    return link
-  })
-  $('lossStories').replaceChildren(...(links.length ? links : [el('p', 'lossEmpty', 'No matching battle reports yet.')]))
+function lossStory(item, channel, sector) {
+  const value = el('span', 'worth', amount(item))
+  value.title = [sector, fullName(channel), item.credits.toLocaleString('en-US') + ' Cr'].filter(Boolean).join(' · ')
+  const sides = Object.keys(item.facts.sides ?? {})
+  // War headlines may quote just one side while this list ranks both.
+  const sectors = Object.keys(item.facts.breakdown ?? {}), where = sector || (sectors.length === 1 ? sectors[0] : '')
+  const title = item.tag === 'War' && sides.length === 2
+    ? sides.map(shortName).join(' vs ') + (where ? ' in ' + where : sectors.length ? ' · ' + sectors.length + ' sectors' : '') : item.title
+  const node = storyRow(item, {title, detail: null, value, action: () => openAt(sector || plain(item.location), item.id)})
+  node.title = item.title
+  node.dataset.key = 'story/' + item.id
+  return node
 }
 
 /* ---------- Galaxy map ---------- */
@@ -687,8 +843,10 @@ const pointed = (x, y, r) => [0, 1, 2, 3, 4, 5].map(k =>
 // Opaque blends keep gate links from showing through the sectors.
 const mix = (tint, k) => '#' + [1, 3, 5].map((i, n) =>
   Math.round(parseInt(tint.slice(i, i + 2), 16) * k + [7, 11, 18][n] * (1 - k)).toString(16).padStart(2, '0')).join('')
-const left = x => ((x - VIEW.x) / VIEW.w * 100).toFixed(2) + '%'
-const top = y => ((y - VIEW.y) / VIEW.h * 100).toFixed(2) + '%'
+// The part of the galaxy on screen, the size of its frame in pixels, and how many map units one pixel covers.
+let box = {...VIEW}, frame = {w: VIEW.w, h: VIEW.h}, unit = 1, grown = false
+const left = x => ((x - box.x) / box.w * 100).toFixed(2) + '%'
+const top = y => ((y - box.y) / box.h * 100).toFixed(2) + '%'
 
 let owners = {}
 const ownerName = name => owners[name] ? fullName(owners[name]) : 'No owner reading yet'
@@ -696,38 +854,20 @@ function reports(name) {
   const n = galaxy.places[name] ?? 0
   return n === 0 ? 'no reports' : n === 1 ? '1 report' : n + ' reports'
 }
-
-for (const name of Object.keys(CHAPTERS)) {
-  const node = button('', () => { if (overlaid() || chapterOf(state.layer) !== name) selectLayer(lastPage[name]) }, name)
-  node.dataset.name = name
-  $('chapters').append(node)
-}
-function drawTabs() {
-  const chapter = chapterOf(state.layer), shown = CHAPTERS[chapter]
-  for (const node of $('chapters').children) node.setAttribute('aria-pressed', node.dataset.name === chapter && !state.directory)
-  $('layers').hidden = shown.length < 2 || overlaid()
-  if (changed('layers', chapter)) $('layers').replaceChildren(...shown.map(layer => {
-    const node = button('', () => selectLayer(layer), LAYERS[layer])
-    node.dataset.layer = layer
-    return node
-  }))
-  for (const node of $('layers').children) node.setAttribute('aria-pressed', node.dataset.layer === state.layer)
-}
 const plans = () => secret ? [] : (data.plans ?? []).map(p => ({...p, sector: plain(p.sector)}))
-// What a layer says about one sector: a size from 0 to 1, a faction and a sentence.
+// What a page says about one sector: a size from 0 to 1, a faction and a sentence.
 function reading(name) {
-  const side = galaxy.war[name]
   if (overlaid() || PAGES.includes(state.layer)) return pages?.reading(name) ?? null
-  if (state.layer === 'losses' && side) {
-    return {size: Math.max(1, side[state.metric]) / galaxy.peak.losses, id: side.leader,
-      text: toll(side) + ' lost' + (side.credits ? ', worth ' + (side.unpriced ? 'at least ' : '') + compact(side.credits) : ', value unknown')}
+  if (state.layer === 'losses') {
+    const side = ledger?.map[name]
+    return side ? {size: Math.max(1, side[state.metric]) / galaxy.peak, id: side.leader,
+      text: toll(side) + ' lost' + (side.credits ? ', worth ' + (side.unpriced ? 'at least ' : '') + compact(side.credits) : ', value unknown')} : null
   }
   if (['trade', 'empire'].includes(state.layer)) return risk?.reading(name) ?? null
   if (state.layer === 'plans') return secret ? null : invasions?.reading(name) ?? null
   return null
 }
 const planning = id => plans().filter(p => p.faction === id || owners[p.sector] === id)
-// The bridge reports the target and phase, never a fleet's route or home port.
 function planMarkers(plans) {
   const depth = new Map()
   return plans.flatMap(({faction, sector, phase}) => {
@@ -746,6 +886,18 @@ function planMarkers(plans) {
   })
 }
 
+// What a press on a sector does depends on the page.
+function pressSector(name) {
+  if (state.profile) return readSector(name)
+  if (state.directory) return visitOwner(name)
+  if (PAGES.includes(state.layer)) return pages?.filter(name)
+  if (state.layer === 'losses') return filterLosses(name)
+  if (state.layer === 'plans') return invasions?.filter(name)
+  if (state.layer === 'relations') return ORDER.includes(owners[name]) ? selectTie(owners[name]) : null
+  if (state.layer !== 'reports') return risk?.filter(name)
+  state.sector === name ? change({sector: ''}) : pickSector(name)
+  if (narrow.matches) scrollTo(0, 0)
+}
 function buildMap({sectors, links}) {
   const layer = () => draw('g', {})
   const overlay = {plans: layer(), names: layer(), hover: layer(), you: layer(), also: layer(), lead: layer()}
@@ -756,35 +908,64 @@ function buildMap({sectors, links}) {
     const pin = draw('circle', {cx: x, cy: y, fill: '#fff'})
     const enter = () => { hover = name; drawHover() }
     const leave = () => { if (hover === name) { hover = null; drawHover() } }
-    const node = button('', () => state.profile ? readSector(name) : state.directory ? visitOwner(name) : PAGES.includes(state.layer) ? pages?.filter(name)
-      : state.layer === 'losses' ? filterLosses(name) : ['trade', 'empire'].includes(state.layer) ? risk?.filter(name)
-      : state.layer === 'plans' ? invasions?.filter(name)
-      : state.sector === name ? change({sector: ''}) : pickSector(name))
-    Object.assign(node.style, {left: left(x), top: top(y), width: (r * 200 / VIEW.w).toFixed(2) + '%', height: (r * 173.2 / VIEW.h).toFixed(2) + '%'})
+    const node = button('', () => pressSector(name))
     node.onmouseenter = node.onfocus = enter
     node.onmouseleave = node.onblur = leave
-    return {name, shape, pin, node}
+    return {name, shape, pin, node, x, y, r}
   })
-  const tag = el('span', 'tag'), card = el('div', 'card')
-  card.hidden = true
-  galaxy = {items, labels, overlay, tag, card, places: {}, war: {}, peak: {losses: 1, trade: 1}, byName: new Map(sectors.map(s => [s[3], s]))}
-  $('map').replaceChildren(draw('svg', {viewBox: Object.values(VIEW).join(' '), 'aria-hidden': 'true'},
-    draw('path', {d: links, stroke: '#33445a', 'stroke-width': 1.2, fill: 'none'}),
+  const card = el('div', 'card'), svg = draw('svg', {'aria-hidden': 'true'},
+    draw('path', {d: links, stroke: '#33425a', 'stroke-width': 1.1, fill: 'none'}),
     ...items.map(i => i.shape), ...labels.map(l => l.node), ...items.map(i => i.pin),
-    overlay.plans, overlay.names, overlay.hover, overlay.you, overlay.also, overlay.lead), ...items.map(i => i.node), tag, card)
-  new ResizeObserver(([{contentRect}]) => {
-    const next = contentRect.width ? VIEW.w / contentRect.width : unit
-    if (Math.abs(next - unit) < .01) return
-    unit = next
-    $('map').style.setProperty('--label', labelSize().toFixed(2) + 'px')
-    $('map').style.setProperty('--name', nameSize().toFixed(2) + 'px')
+    overlay.plans, overlay.names, overlay.hover, overlay.you, overlay.also, overlay.lead)
+  card.hidden = true
+  galaxy = {items, labels, overlay, card, svg, places: {}, peak: 1, byName: new Map(sectors.map(s => [s[3], s]))}
+  $('map').replaceChildren(svg, ...items.map(i => i.node), card)
+  aim([])
+  new ResizeObserver(([{contentRect: {width, height}}]) => {
+    if (!width || !height || Math.abs(width - frame.w) + Math.abs(height - frame.h) < 2) return
+    frame = {w: width, h: height}
     changed('map', null)
     drawMap()
   }).observe($('map'))
 }
-// Map units per pixel. The map shrinks with its section, but its text has to stay readable.
-let unit = 1
-const labelSize = () => Math.min(15.5, Math.max(8.5, 12 * unit)), nameSize = () => Math.min(14, Math.max(7.5, 11.5 * unit))
+
+// Frame the sectors a page is about, with some room around them. Without any, show the whole galaxy.
+function aim(names) {
+  const spots = names.map(name => galaxy.byName.get(name)).filter(Boolean), ratio = frame.w / frame.h
+  let {x, y, w, h} = VIEW
+  if (spots.length) {
+    const [x0, x1, y0, y1] = [Math.min(...spots.map(s => s[0] - s[2])), Math.max(...spots.map(s => s[0] + s[2])), Math.min(...spots.map(s => s[1] - s[2])), Math.max(...spots.map(s => s[1] + s[2]))]
+    const wide = Math.max(190, x1 - x0 + 70), high = Math.max(105, y1 - y0 + 44)
+    if (wide < VIEW.w * .8 && high < VIEW.h * .85) [x, y, w, h] = [(x0 + x1 - wide) / 2, (y0 + y1 - high) / 2, wide, high]
+  }
+  const [wide, high] = w / h < ratio ? [h * ratio, h] : [w, w / ratio]
+  // Stay inside the galaxy as long as it is larger than the frame.
+  const fit = (center, size, start, full) => size >= full ? start + (full - size) / 2 : Math.max(start, Math.min(start + full - size, center - size / 2))
+  box = {x: fit(x + w / 2, wide, VIEW.x, VIEW.w), y: fit(y + h / 2, high, VIEW.y, VIEW.h), w: wide, h: high}
+  unit = box.w / frame.w
+  galaxy.svg.setAttribute('viewBox', [box.x, box.y, box.w, box.h].map(n => n.toFixed(1)).join(' '))
+  $('map').style.setProperty('--label', labelSize().toFixed(2) + 'px')
+  $('map').style.setProperty('--name', nameSize().toFixed(2) + 'px')
+  for (const {node, x, y, r} of galaxy.items) {
+    Object.assign(node.style, {left: left(x), top: top(y), width: (r * 200 / box.w).toFixed(2) + '%', height: (r * 173.2 / box.h).toFixed(2) + '%'})
+    node.hidden = x + r < box.x || x - r > box.x + box.w || y + r < box.y || y - r > box.y + box.h
+  }
+}
+// The text keeps its size on screen while the map around it grows and shrinks.
+const labelSize = () => Math.min(15.5, 13 * unit), nameSize = () => Math.min(15, 13.5 * unit)
+
+// The sectors that a page is about right now.
+function subjects(focus, spots, land) {
+  if (grown || state.directory && !state.profile) return []
+  if (state.layer === 'reports' && !overlaid()) return listing() ? spots : []
+  if (focus) return [focus]
+  if (state.profile || land) return galaxy.items.filter(({name}) => owners[name] === (state.profile || land)).map(i => i.name)
+  // A few ships far from everything else should not zoom the map out.
+  const rated = galaxy.items.map(({name}) => [name, reading(name)?.size ?? 0]).filter(([, size]) => size).sort((a, b) => b[1] - a[1])
+  const all = rated.reduce((n, [, size]) => n + size, 0)
+  let sum = 0
+  return rated.filter(([, size]) => (sum += size) - size < all * .88).map(([name]) => name)
+}
 
 // The sectors that matter most on this page: yours, then the leading reports or the largest circles.
 function important(news, focus, here, marked) {
@@ -794,19 +975,22 @@ function important(news, focus, here, marked) {
   return [...new Set([here, ...names])].filter(name => name !== focus && galaxy.byName.has(name)).slice(0, 7)
 }
 // Write each name where it covers the fewest hexagons, and leave it out where there is no room.
-function drawNames(names, taken) {
-  const size = nameSize(), high = size * 1.1
+function drawNames(names, taken, focus, here) {
   const overlap = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
   galaxy.overlay.names.replaceChildren(...names.flatMap(name => {
-    const [x, y, r] = galaxy.byName.get(name), wide = name.length * size * .5 + 2
-    const spots = [[x, y + r * .87 + high * .55], [x, y - r * .87 - high * .55], [x + r + wide / 2 + 1, y], [x - r - wide / 2 - 1, y]].map(([cx, cy]) => {
-      const box = [cx - wide / 2, cy - high / 2, cx + wide / 2, cy + high / 2]
-      const covers = [...galaxy.byName.values()].filter(([sx, sy, sr]) => overlap(box, [sx - sr * .8, sy - sr * .75, sx + sr * .8, sy + sr * .75])).length
-      return {cx, cy, box, covers}
-    }).filter(({box}) => box[0] > VIEW.x && box[2] < VIEW.x + VIEW.w && !taken.some(other => overlap(box, other))).sort((a, b) => a.covers - b.covers)
-    if (!spots.length || spots[0].covers > 2) return []
-    taken.push(spots[0].box)
-    return [draw('text', {class: 'name', x: spots[0].cx, y: spots[0].cy + size * .34}, name)]
+    const [x, y, r] = galaxy.byName.get(name), main = name === focus, you = name === here
+    const size = nameSize() * (main ? 1.2 : 1), high = size * 1.1, text = you && !main ? 'You' : name, wide = text.length * size * .5 + 2
+    const spots = [[x, y + r * .87 + high * .6], [x, y - r * .87 - high * .6], [x + r + wide / 2 + 1.5, y], [x - r - wide / 2 - 1.5, y]].map(([cx, cy]) => {
+      const place = [cx - wide / 2, cy - high / 2, cx + wide / 2, cy + high / 2]
+      const covers = [...galaxy.byName.values()].filter(([sx, sy, sr]) => overlap(place, [sx - sr * .8, sy - sr * .75, sx + sr * .8, sy + sr * .75])).length
+      return {cx, cy, place, covers}
+    }).filter(({place: [x0, y0, x1, y1]}) => x0 > box.x && x1 < box.x + box.w && y0 > box.y && y1 < box.y + box.h && !taken.some(other => overlap([x0, y0, x1, y1], other)))
+      .sort((a, b) => a.covers - b.covers)
+    // The open sector always gets its name. The others need a free spot.
+    const best = spots[0] ?? (main ? {cx: x, cy: y + r * .87 + high * .6} : null)
+    if (!best || !main && best.covers > 2) return []
+    if (best.place) taken.push(best.place)
+    return [draw('text', {class: main ? 'name main' : you ? 'name here' : 'name', x: best.cx, y: best.cy + size * .34}, text)]
   }))
 }
 
@@ -817,6 +1001,10 @@ $('showLegend').onclick = () => {
   try { localStorage.setItem('galnet.legend', keyed ? '1' : '0') } catch {}
   drawLegend()
 }
+$('grow').onclick = () => {
+  grown = !grown
+  render()
+}
 function drawLegend() {
   $('legend').hidden = !keyed
   $('frame').classList.toggle('keyed', keyed)
@@ -824,7 +1012,7 @@ function drawLegend() {
   if (!keyed) return
   // The directory and the profiles have no circles, only colors.
   const {profile} = state, layer = overlaid() ? '' : state.layer, quiet = Object.values(owners).length < galaxy.items.length
-  const circles = layer && !['reports', 'plans'].includes(layer) ? mapHint() : ''
+  const circles = layer && !['reports', 'plans', 'relations', 'balance'].includes(layer) ? mapHint() : ''
   if (!changed('legend', [layer, profile, quiet, circles, secret])) return
   const icon = (...shapes) => draw('svg', {viewBox: '0 0 22 20', 'aria-hidden': 'true'}, ...shapes)
   const six = (attributes, r = 7) => draw('polygon', {points: flat(11, 10, r), fill: 'none', ...attributes})
@@ -836,7 +1024,7 @@ function drawLegend() {
     ...(profile ? [[icon(six({fill: color(profile)})), 'Held by ' + fullName(profile)]] : []),
     ...(layer === 'reports' ? [[icon(land.cloneNode(), dot(2.6)), 'In the news on this list'], [icon(land.cloneNode(), dot(1.8, {'fill-opacity': .6})), 'Other reports in this period']] : []),
     ...(layer === 'plans' && !secret ? [[icon(ring('none'), six({stroke: '#fff'}, 6)), 'Under attack'], [icon(ring('5 3')), 'Invasion in preparation'], [icon(ring('.2 3.4')), 'Attackers withdrawing']] : []),
-    ...(circles ? [[icon(land.cloneNode(), dot(4.5, {fill: '#f6b85f'})), circles]] : []),
+    ...(circles && !/hidden/.test(circles) ? [[icon(land.cloneNode(), dot(4.5, {fill: '#f6b85f'})), circles]] : []),
     ...(layer ? [[icon(six({stroke: '#fff', 'stroke-width': 1.8})), layer === 'reports' ? 'The open report, or the sector you picked' : 'The sector you picked']] : []),
     [icon(six({stroke: '#7be495', 'stroke-width': 1.8})), 'Where you are']]
   $('legend').replaceChildren(...rows.map(([mark, text]) => el('p', '', mark, el('span', '', text))))
@@ -844,7 +1032,6 @@ function drawLegend() {
 
 const pointer = matchMedia('(hover:hover)')
 const INTENT = {attacking: ' is attacking', preparing: ' prepares to attack', retreating: ' is withdrawing'}
-// What is known about a sector, beside the pointer. Touch screens show the short line below the map instead.
 function drawCard(spot) {
   const {card} = galaxy
   card.hidden = !spot || !pointer.matches
@@ -870,7 +1057,7 @@ function drawCard(spot) {
 
 function drawHover() {
   const spot = hover && galaxy.byName.get(hover)
-  galaxy.overlay.hover.replaceChildren(...(spot ? [draw('polygon', {points: flat(...spot), fill: '#fff', 'fill-opacity': .18, stroke: '#fff'})] : []))
+  galaxy.overlay.hover.replaceChildren(...(spot ? [draw('polygon', {points: flat(...spot), fill: '#fff', 'fill-opacity': .18, stroke: '#fff', 'stroke-width': Math.min(1, unit)})] : []))
   drawCard(spot)
   if (spot && !pointer.matches) {
     changed('readout', null)
@@ -884,22 +1071,19 @@ function drawHover() {
   }
 }
 function mapHint() {
-  if (state.directory && !state.profile) return 'Select a sector to open the profile of its owner.'
-  const paged = PAGES.includes(state.layer), quiet = state.layer !== 'reports' && !galaxy.items.some(i => reading(i.name))
   if (state.profile) return 'Bright sectors belong to ' + fullName(state.profile) + '. Select a sector to read its reports.'
-  const period = span(state.hours)
-  const hint = {
-    reports: 'Select a sector to read its reports. Dark sectors are unclaimed.',
-    losses: quiet ? 'No mapped losses in ' + period + '.' : 'Circle size shows ' +
-      (state.metric === 'count' ? 'assets lost' : 'value lost') + '. Color shows who lost most. Select a sector to filter.',
-    trade: ['trade', 'empire'].includes(state.layer) ? risk?.hint() ?? 'Restart the GalNet News server to load trade risk.' : '',
-    plans: secret ? 'Intelligence reports are hidden.' : !Object.keys(data.scores ?? {}).length && !data.stale ? 'No reading yet. Invasion plans need GalNet News 1.09.'
-      : invasions?.hint() ?? 'Restart the GalNet News server to load invasions.'
-  }[state.layer === 'empire' ? 'trade' : state.layer]
-  return paged ? data === demo ? 'This page needs a live game.' : pages?.hint() ?? '' : hint
+  if (state.directory) return 'Select a sector to open the profile of its owner.'
+  if (PAGES.includes(state.layer)) return data === demo ? 'This page needs a live game.' : pages?.hint() ?? ''
+  if (state.layer === 'reports') return 'Select a sector to read its reports.'
+  if (state.layer === 'relations') return tieFocus() ? 'Bright sectors belong to ' + fullName(tieFocus()) + '. Select another to see its relations.' : 'Select a sector to see the relations of its owner.'
+  if (state.layer === 'losses') return !Object.keys(ledger?.map ?? {}).length ? 'No mapped losses in ' + span(state.hours) + '.'
+    : 'Circle size shows ' + (state.metric === 'count' ? 'assets lost' : 'value lost') + '. Color shows who lost most. Select a sector to filter.'
+  if (state.layer === 'plans') return secret ? 'Intelligence reports are hidden.' : !Object.keys(data.scores ?? {}).length && !data.stale ? 'No reading yet. Invasion plans need GalNet News 1.09.'
+    : invasions?.hint() ?? 'Restart the GalNet News server to load invasions.'
+  return risk?.hint() ?? 'Restart the GalNet News server to load trade risk.'
 }
 // Pages that show more than a player could learn by flying around.
-const sensitive = () => overlaid() || ['plans', 'strength', 'wars', 'economies'].includes(state.layer)
+const sensitive = () => overlaid() || ['plans', 'strength', 'wars', 'relations'].includes(state.layer) || chapterOf(state.layer) === 'Economy'
 $('intel').onclick = () => {
   secret = !secret
   try { localStorage.setItem('galnet.hideIntel', secret ? '1' : '0') } catch {}
@@ -908,89 +1092,77 @@ $('intel').onclick = () => {
   if (data !== demo) refresh()
 }
 
-function drawMap() {
+function drawMap(news, lead, nearby) {
+  newsView.classList.toggle('grown', grown)
+  $('grow').textContent = grown ? 'Smaller map' : 'Bigger map'
+  $('grow').setAttribute('aria-pressed', grown)
   if (!galaxy) return
-  owners = Object.fromEntries(Object.entries(data.owners ?? {}).map(([name, id]) => [plain(name), id]))
-  const {news, lead, nearby} = current()
-  const listed = new Set(nearby ? [] : news.flatMap(sectorsOf))
+  if (!news) ({news, lead, nearby} = current())
+  const listed = new Set(nearby ? [] : news.flatMap(sectorsOf)), {layer} = state, over = overlaid()
   // Older servers do not count every report, so fall back to the ones on screen.
   galaxy.places = {}
   const places = secret ? data.publicPlaces : data.places
   for (const [name, n] of Object.entries(places ?? {})) galaxy.places[plain(name)] = n
   if (!places) for (const name of data.news.flatMap(sectorsOf)) galaxy.places[name] = (galaxy.places[name] ?? 0) + 1
+  galaxy.peak = Math.max(1, ...Object.values(ledger?.map ?? {}).map(s => s[state.metric]))
 
-  const losses = state.layer === 'losses', panel = PANELS[state.layer], subject = state.profile || state.channel
-  const paged = overlaid() || PAGES.includes(state.layer)
-  galaxy.war = losses ? ledger.map : Object.fromEntries(Object.entries(data.war?.sectors ?? {}).map(([name, side]) => [plain(name), side]))
-  const sides = Object.values(galaxy.war)
-  galaxy.peak = {losses: ledger && losses ? Math.max(1, ...sides.map(s => s[state.metric])) : 1}
-
-  const spots = panel || overlaid() || state.mission ? [] : nearby ? [state.sector] : sectorsOf(lead).filter(name => galaxy.byName.has(name))
-  const focus = overlaid() ? '' : panel ? state[panel] : state.sector || spots[0]
-  const here = plain(data.sector)
+  const paged = over || PAGES.includes(layer), onNews = layer === 'reports' && !over
+  const land = over ? '' : layer === 'relations' ? tieFocus() ?? '' : PAGES.includes(layer) ? pages?.subject() ?? '' : ''
+  const subject = state.profile || land || (over ? '' : state.channel)
+  const spots = !onNews || state.mission ? [] : nearby ? [state.sector] : sectorsOf(lead).filter(name => galaxy.byName.has(name))
+  const focus = over ? '' : onNews ? state.sector || (listing() || state.id !== null ? spots[0] : '') || '' : PAGES.includes(layer) ? pages?.focus() ?? ''
+    : layer === 'plans' ? invasions?.focus() ?? '' : ['trade', 'empire'].includes(layer) ? risk?.focus() ?? '' : layer === 'losses' ? state.lossSector : ''
+  const here = plain(data.sector), marksHere = onNews && !focus ? spots : []
   $('openMap').href = lastMapPath && lastContext === newsContext() ? lastMapPath
     : '/map' + (focus && galaxy.byName.has(focus) ? '#sector=' + encodeURIComponent(focus) : '')
+  dockMap.href = $('openMap').href
   const phase = {prepare_for_invasion: 'preparing', beachhead: 'attacking', retreat: 'retreating'}[lead.facts?.phase]
-  const marked = overlaid() ? [] : state.layer === 'plans' ? secret ? [] : (invasions?.markers() ?? []).map(({faction, sector, phase}) => ({faction, sector, phase}))
-    .sort((a, b) => Number(b.phase === 'attacking') - Number(a.phase === 'attacking')) : panel ? []
-    : !secret && lead.tag === 'Intel' && phase ? [{faction: lead.facts.attacker, sector: plain(lead.location), phase}] : []
-  if (!changed('map', [state.layer, state.hours, state.metric, marked, paged ? pages?.key() : state.layer === 'reports' ? 0 : ['trade', 'empire'].includes(state.layer) ? risk?.key() : galaxy.war, secret, owners, galaxy.places, [...listed], spots, focus, here, subject, state.sector, overlaid()])) return
-  const plainMap = ['reports', 'territory'].includes(state.layer)
-  for (const {name, shape, pin, node} of galaxy.items) {
+  const marked = layer === 'plans' && !over ? secret ? [] : (invasions?.markers() ?? []).map(({faction, sector, phase}) => ({faction, sector, phase}))
+    .sort((a, b) => Number(b.phase === 'attacking') - Number(a.phase === 'attacking'))
+    : onNews && !secret && lead.tag === 'Intel' && phase ? [{faction: lead.facts.attacker, sector: plain(lead.location), phase}] : []
+  if (!changed('map', [layer, over, listing(), grown, frame, state.hours, state.metric, marked, paged ? pages?.key() : onNews || layer === 'relations' ? 0
+    : ['trade', 'empire'].includes(layer) ? risk?.key() : ledger?.map, secret, owners, galaxy.places, [...listed], spots, focus, here, subject, state.profile, keyed])) return
+  aim(subjects(focus, spots, land))
+  const plainMap = over || onNews || ['territory', 'relations', 'balance'].includes(layer), chosen = sectorFilter()
+  for (const {name, shape, pin, node, r} of galaxy.items) {
     const id = owners[name]
     const free = id === 'ownerless'
     const read = reading(name)
-    const strength = free ? 1 : !plainMap && !subject ? .3 : !subject ? (Object.hasOwn(blocs, id ?? '') ? .5 : .4) : id === subject ? .9 : .15
+    const strength = free ? 1 : subject && plainMap ? id === subject ? .9 : .15 : !plainMap ? .32 : Object.hasOwn(blocs, id ?? '') ? .5 : .4
     shape.setAttribute('fill', id ? mix(free ? '#1a2532' : color(id), strength) : '#070b12')
     shape.setAttribute('stroke', id ? 'none' : '#2b3a4e')
     const known = !!galaxy.places[name]
     // Compare circles by area, and keep the smallest visible.
-    pin.setAttribute('r', state.layer !== 'reports' || overlaid() ? read?.size ? (1.8 + 9 * Math.sqrt(read.size)).toFixed(1) : 0
-      : !known ? 0 : listed.has(name) ? 2.4 : 1.6)
+    pin.setAttribute('r', !onNews ? read?.size ? Math.min(r * 1.15, 1.8 + 9 * Math.sqrt(read.size)).toFixed(1) : 0 : !known ? 0 : listed.has(name) ? 2.4 : 1.6)
     pin.setAttribute('fill', read ? read.tint ?? color(read.id) : '#fff')
     pin.setAttribute('stroke', read ? '#070b12' : 'none')
     pin.setAttribute('fill-opacity', read || listed.has(name) ? 1 : .6)
     node.className = known ? 'news-here' : ''
-    node.tabIndex = (panel ? !!read : known) ? 0 : -1
+    node.tabIndex = (onNews ? known : !!read) ? 0 : -1
     node.setAttribute('aria-label', name + ', ' + (read?.text ? read.text + ', ' : '') + reports(name))
-    node.setAttribute('aria-pressed', (panel ? state[panel] : state.sector) === name)
+    node.setAttribute('aria-pressed', !!chosen && chosen === name)
   }
   galaxy.overlay.plans.replaceChildren(...planMarkers(marked))
-  const you = galaxy.byName.get(here)
-  galaxy.overlay.you.replaceChildren(...(you ? [draw('polygon', {points: flat(you[0], you[1], you[2] + .4), fill: 'none', stroke: '#7be495', 'stroke-width': 1.8})] : []))
-  galaxy.overlay.also.replaceChildren(...spots.filter(name => name !== focus).map(name => {
+  const outline = (name, stroke, wide, room = .4) => {
     const [x, y, r] = galaxy.byName.get(name)
-    return draw('polygon', {points: flat(x, y, r + .4), fill: 'none', stroke: '#fff'})
-  }))
-  const spot = focus && galaxy.byName.get(focus)
-  galaxy.tag.hidden = !spot
-  let covered = () => false
-  const taken = [], names = important(news, focus, here, marked)
-  // No name may cover a hexagon that matters itself.
-  for (const [x, y, r] of [...names, focus].map(name => galaxy.byName.get(name)).filter(Boolean)) taken.push([x - r * .8, y - r * .8, x + r * .8, y + r * .8])
-  if (spot) {
-    const [x, y, r] = spot
-    const below = y < -140
-    const side = below ? 1 : -1
-    galaxy.overlay.lead.replaceChildren(draw('path', {d: 'M-900 ' + y + 'H' + (x - r), stroke: '#fff', 'stroke-width': .7, fill: 'none'}),
-      draw('polygon', {points: flat(x, y, r + 1), fill: 'none', stroke: '#fff', 'stroke-width': 1.8}))
-    galaxy.tag.textContent = focus
-    const half = Math.ceil(galaxy.tag.offsetWidth / 2)
-    Object.assign(galaxy.tag.style, {left: `clamp(${half}px, ${left(x)}, 100% - ${half}px)`, top: top(y + side * (r + 4)),
-      translate: '-50% ' + (below ? '0' : '-100%')})
-    covered = l => Math.abs(l.x - x) < 62 && Math.abs(l.y - 3 - (y + side * (r + 11))) < 13
-    const wide = galaxy.tag.offsetWidth * unit / 2 + 2, high = galaxy.tag.offsetHeight * unit, edge = y + side * (r + 4)
-    taken.push([x - wide, Math.min(edge, edge + side * high) - 2, x + wide, Math.max(edge, edge + side * high) + 2])
-  } else galaxy.overlay.lead.replaceChildren()
+    return draw('polygon', {points: flat(x, y, r + room), fill: 'none', stroke, 'stroke-width': Math.min(wide, wide * 1.6 * unit)})
+  }
+  const known = name => name && galaxy.byName.has(name)
+  galaxy.overlay.you.replaceChildren(...(known(here) ? [outline(here, '#7be495', 1.8)] : []))
+  galaxy.overlay.also.replaceChildren(...(focus || marksHere.length ? spots.filter(name => name !== focus).map(name => outline(name, '#fff', name === spots[0] ? 1.8 : 1)) : []))
+  galaxy.overlay.lead.replaceChildren(...(known(focus) ? [outline(focus, '#fff', 2.2, 1)] : []))
+
+  // The headline sector gets its name first. No name may cover a hexagon that matters itself.
+  const main = focus || marksHere[0], names = [...(known(main) ? [main] : []), ...important(news, main, here, marked)], taken = []
+  for (const [x, y, r] of names.map(name => galaxy.byName.get(name))) taken.push([x - r * .8, y - r * .8, x + r * .8, y + r * .8])
+  const regions = plainMap && !(land || focus)
   for (const label of galaxy.labels) {
-    const home = galaxy.items.some(({name}) => owners[name] === label.id &&
-      Math.hypot(galaxy.byName.get(name)[0] - label.x, galaxy.byName.get(name)[1] - label.y) < 60)
-    const shown = home && !covered(label)
+    const shown = regions && galaxy.items.some(({name, x, y}) => owners[name] === label.id && Math.hypot(x - label.x, y - label.y) < 60)
     label.node.setAttribute('opacity', !shown ? 0 : subject && subject !== label.id ? .35 : 1)
     const wide = label.node.textContent.length * labelSize() * .26
     if (shown) taken.push([label.x - wide, label.y - labelSize() * .8, label.x + wide, label.y + labelSize() * .2])
   }
-  drawNames(names, taken)
+  drawNames(names, taken, main, here)
   drawHover()
   drawLegend()
 }
@@ -1009,58 +1181,9 @@ function cell(x, y, r, kind) {
   return draw('g', {}, draw('polygon', {points: pointed(x, y, r), fill: s.fill, stroke: s.stroke}),
     draw('path', {d: 'M' + x + ' ' + y + s.mark, stroke: s.ink, 'stroke-width': 1.9, 'stroke-linecap': 'round', fill: 'none'}))
 }
-let folded = false
-try { folded = localStorage.getItem('galnet.folded') === '1' } catch {}
-function drawFold() {
-  $('band').hidden = folded
-  $('fold').textContent = folded ? 'Show relations' : 'Hide relations'
-  $('fold').title = 'Relations, war footing and your situation'
-  $('fold').setAttribute('aria-expanded', !folded)
-}
-$('fold').onclick = () => {
-  folded = !folded
-  try { localStorage.setItem('galnet.folded', folded ? '1' : '0') } catch {}
-  drawFold()
-}
-drawFold()
 let roof = null, hoveredPair = null, pinnedPair = null
-const chosen = () => state.tab === 'war' ? state.faction ?? (state.channel || null) : state.channel || null
-// In Relations, null follows the news channel and an empty selection shows the whole triangle.
-const relationFocus = () => state.tab === 'war' ? chosen() : (state.faction ?? state.channel) || null
-for (const [tab, label] of [['relations', 'Relations'], ['war', 'War footing']]) {
-  const node = button('', () => {
-    if (tab !== state.tab && !ORDER.includes(state.faction)) state.faction = null
-    state.tab = tab
-    render()
-  }, label)
-  node.dataset.tab = tab
-  $('tabs').append(node)
-}
-function showFooting(id) {
-  const same = state.tab === 'war' && chosen() === id
-  Object.assign(state, same ? {tab: 'relations', faction: null} : {tab: 'war', faction: id})
-  if (!state.sides.includes(id)) state.sides = []
-  render()
-}
-
-// Losses run outward from the center: the faction's own to the left, its enemy's to the right.
-function drawFront({us, them, lost, won, sectors}, peak, named) {
-  const detail = side => toll(side) + (side.credits ? ', worth ' + (side.unpriced ? 'at least ' : '') +
-    side.credits.toLocaleString('en-US') + ' Cr' : side.unpriced ? ', value unknown' : '')
-  const bar = (id, side, cls) => {
-    const node = el('i', cls)
-    node.style.width = side.credits ? 'max(3px, ' + (100 * side.credits / peak).toFixed(1) + '%)' : '0'
-    node.style.background = color(id)
-    return el('span', 'half ' + cls, node)
-  }
-  const heading = [...(named ? [] : [hex(color(us)), el('b', '', shortName(us))]), hex(color(them)), el('b', '', shortName(them))]
-  const node = button(named ? 'front' : 'front both', () => showFooting(named ? them : us), el('span', 'names', ...heading),
-    el('span', 'bars', el('span', 'sum', amount(lost)), bar(us, lost, 'left'), bar(them, won, 'right'), el('span', 'sum', amount(won))))
-  node.title = [shortName(us) + ' lost ' + detail(lost),
-    shortName(them) + ' lost ' + detail(won),
-    sectors.length ? 'Heaviest losses: ' + sectors.join(', ') : '', 'Select to see the war footing of ' + fullName(named ? them : us)].filter(Boolean).join('\n')
-  return node
-}
+// Null follows the channel, and an empty choice shows the whole triangle.
+const tieFocus = () => { const id = state.tie ?? state.channel; return ORDER.includes(id) ? id : null }
 function intentions(id) {
   if (!id) return []
   const all = planning(id), few = list => list.slice(0, 2).join(', ') + (list.length > 2 ? ' and ' + (list.length - 2) + ' more' : '')
@@ -1071,26 +1194,10 @@ function intentions(id) {
       .filter(([phase]) => own(phase).length).map(([phase, text]) => [id, text + few(own(phase))]),
     ...(against('preparing').length ? [[against('preparing')[0].faction, 'Under threat: ' + few([...new Set(against('preparing').map(p => p.sector))])]] : [])].slice(0, 2)
 }
-function drawFooting() {
-  const id = chosen(), view = footing(data.war, id)
-  const goals = intentions(id)
-  if (!changed('footing', [id, view, goals, state.hours, view.since > data.time - state.hours * 3600, data.war === undefined])) return
-  const note = data.war === undefined ? 'Restart the GalNet News server to load the war record.'
-    : id ? footingSummary(view, state.hours, data.time)
-    : view.rows.length ? 'Select a faction to see every front it is fighting on.' : 'No confirmed losses between factions in ' + span(state.hours) + '.'
-  const rows = view.rows.slice(0, goals.length ? 3 : 4), more = view.rows.length - rows.length
-  const key = rows.length ? [el('p', id ? 'key' : 'key both', el('span', '', id ? shortName(id) + ' losses' : 'Lost'), el('span', '', id ? 'Enemy losses' : 'Lost'))] : []
-  const intent = goals.map(([faction, text]) => el('p', 'goal', hex(color(faction)), text))
-  $('footing').replaceChildren(el('p', 'copy', note), ...key, ...rows.map(row => drawFront(row, view.peak, !!id)),
-    ...(more > 0 ? [el('p', 'copy', more + (more === 1 ? ' smaller front' : ' smaller fronts'))] : []), ...intent,
-    ...(rows.length ? [button('link', () => { state.openWar = ''; selectLayer('wars') }, 'Compare both sides on the Wars page')] : []))
-}
-
-function selectRelation(id) {
+function selectTie(id) {
   hoveredPair = pinnedPair = null
-  if (state.tab === 'war') return showFooting(id)
-  state.faction = relationFocus() === id ? '' : id
-  drawRelations()
+  state.tie = tieFocus() === id ? '' : id
+  render()
 }
 
 function pairCell(a, b, i, j, kind) {
@@ -1102,19 +1209,13 @@ function pairCell(a, b, i, j, kind) {
   node.setAttribute('role', 'button')
   node.setAttribute('tabindex', roof.cells.length ? -1 : 0)
   node.setAttribute('aria-label', [shortName(a), shortName(b), relations[kind]].join(', '))
-  node.onpointerenter = event => {
-    if (event.pointerType !== 'touch') { hoveredPair = key; lightRelations() }
-  }
-  node.onpointerleave = node.onblur = () => {
-    if (hoveredPair === key) { hoveredPair = null; lightRelations() }
-  }
-  node.onfocus = () => {
-    if (node.matches(':focus-visible')) { hoveredPair = key; lightRelations() }
-  }
+  const light = next => { hoveredPair = next; drawTie() }
+  node.onpointerenter = event => { if (event.pointerType !== 'touch') light(key) }
+  node.onpointerleave = node.onblur = () => { if (hoveredPair === key) light(null) }
+  node.onfocus = () => { if (node.matches(':focus-visible')) light(key) }
   node.onclick = () => {
     pinnedPair = pinnedPair === key ? null : key
-    hoveredPair = null
-    lightRelations()
+    light(null)
   }
   node.onkeydown = event => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -1138,23 +1239,12 @@ function pairCell(a, b, i, j, kind) {
 $('roof').onkeydown = event => {
   if (event.key === 'Escape') {
     hoveredPair = pinnedPair = null
-    lightRelations()
+    drawTie()
   }
 }
 
 function drawRelations() {
-  if (changed('relationContext', [data.run, state.tab, state.channel, relationFocus()])) hoveredPair = pinnedPair = null
-  for (const node of $('tabs').children) node.setAttribute('aria-pressed', node.dataset.tab === state.tab)
-  const sides = state.tab === 'war' && state.sides.length > 1 ? state.sides : []
-  if (changed('sides', [sides, chosen()])) {
-    $('sides').replaceChildren(...sides.map(side => {
-      const node = button('', () => { state.faction = side; render() }, hex(color(side)), shortName(side))
-      node.setAttribute('aria-pressed', side === chosen())
-      return node
-    }))
-  }
-  $('stances').hidden = state.tab === 'war'
-  $('footing').hidden = state.tab !== 'war'
+  if (changed('relationContext', [data.run, state.channel, state.tie])) hoveredPair = pinnedPair = null
   const rows = data.factions
   if (changed('roof', rows.map(r => [r.id, r.relations]))) {
     changed('relationHighlight', null)
@@ -1165,103 +1255,127 @@ function drawRelations() {
       roof.cells.push(pairCell(a, b, i, i + k + 1, stance(rows, a, b)))
     }))
     for (const id of ids) {
-      const node = button('', () => selectRelation(id), blocs[id][0])
+      const node = button('', () => selectTie(id), el('b', '', blocs[id][0]), el('span', '', shortName(id)))
       node.style.setProperty('--faction', color(id))
+      node.title = 'Relations of ' + fullName(id)
+      node.setAttribute('aria-label', node.title)
+      node.dataset.key = 'tie/' + id
       roof.names.push({id, node})
     }
     $('roof').replaceChildren(draw('svg', {viewBox: '0 0 ' + ids.length * 28 + ' ' + height, role: 'group',
       'aria-label': 'Faction relationships. Use arrow keys to explore, Enter to pin and Escape to clear.'},
       ...roof.cells.map(c => c.node), roof.guides), el('div', 'names', ...roof.names.map(n => n.node)))
+    const count = kind => roof.cells.filter(c => c.kind === kind).length
+    $('tieSummary').replaceChildren(...list(ids.length ? [el('h2', '', count('W') + (count('W') === 1 ? ' hostile pair' : ' hostile pairs')),
+      el('p', '', 'Each cell is where two factions meet. Point at one to read it, or select a faction to see only its own.'),
+      about('ties', 'Relations come from the running game. They cover ' + rows.length + ' major factions.', 'Two factions can see each other differently. A cell then shows the worse of the two views.')]
+      : [el('h2', '', 'Relations'), el('p', '', 'Waiting for faction readings…')]))
+    $('roofKey').replaceChildren(...Object.keys(relations).map(kind => el('span', '', draw('svg', {viewBox: '-10 -11 20 22', 'aria-hidden': 'true'}, cell(0, 0, 10, kind)), relations[kind])))
   }
-  const summary = relationSummary(rows, state.tab === 'relations' ? relationFocus() : state.channel)
-  if (changed('stances', summary)) {
-    $('stances').replaceChildren(...summary.flatMap(({state: kind, text}) => [
-      draw('svg', {viewBox: '-10 -11 20 22', 'aria-hidden': 'true'}, cell(0, 0, 10, kind)),
-      el('dt', '', relations[kind]), el('dd', '', text)]))
-  }
-  if (state.tab === 'war') drawFooting()
-  lightRelations()
+  drawTie()
 }
-function lightRelations() {
-  const picked = relationFocus()
-  const active = roof.cells.find(c => c.key === (pinnedPair ?? hoveredPair))
-  const score = active && data.scores?.[active.a]?.[active.b]
-  if (!changed('relationHighlight', [state.tab, picked, active?.key, pinnedPair, score])) return
-  const pair = active && [active.a, active.b]
-  const focused = !pair && roof.names.some(n => n.id === picked)
-  for (const c of roof.cells) {
-    const other = c.a === picked ? c.b : c.b === picked ? c.a : null
-    const code = focused && other ? blocs[other][0] : ''
-    c.node.setAttribute('opacity', pair ? c === active ? 1 : .27 : focused && !other ? .19 : 1)
-    c.node.setAttribute('aria-pressed', c.key === pinnedPair)
-    c.face.setAttribute('stroke', c === active ? '#f1f6ff' : STANCE[c.kind].stroke)
-    c.face.setAttribute('stroke-width', c === active ? 1.6 : 1)
-    c.mark.setAttribute('display', code ? 'none' : 'inline')
-    if (c.label.textContent !== code) c.label.textContent = code
-  }
-  roof.guides.replaceChildren()
-  if (active) {
-    const {x, y, i, j} = active
-    for (const index of [i, j]) {
+
+const cost = side => side.credits ? (side.unpriced ? '≥ ' : '') + compact(side.credits).replace(' Cr', '') : side.ships || side.stations ? 'Unpriced' : '0'
+// Hovering lights a pair. The lists beside the triangle only change with a choice.
+function drawTie() {
+  const id = tieFocus(), active = roof.cells.find(c => c.key === (pinnedPair ?? hoveredPair)), pinned = roof.cells.find(c => c.key === pinnedPair)
+  const score = active && data.scores?.[active.a]?.[active.b], pair = active && [active.a, active.b]
+  if (changed('relationHighlight', [id, active?.key, pinnedPair, score])) {
+    const focused = !pair && roof.names.some(n => n.id === id)
+    for (const c of roof.cells) {
+      const other = c.a === id ? c.b : c.b === id ? c.a : null
+      const code = focused && other ? blocs[other][0] : ''
+      c.node.setAttribute('opacity', pair ? c === active ? 1 : .27 : focused && !other ? .19 : 1)
+      c.node.setAttribute('aria-pressed', c.key === pinnedPair)
+      c.face.setAttribute('stroke', c === active ? '#f1f6ff' : STANCE[c.kind].stroke)
+      c.face.setAttribute('stroke-width', c === active ? 1.6 : 1)
+      c.mark.setAttribute('display', code ? 'none' : 'inline')
+      if (c.label.textContent !== code) c.label.textContent = code
+    }
+    roof.guides.replaceChildren()
+    if (active) for (const index of [active.i, active.j]) {
       // Start just outside the selected hexagon and finish at the label's color bar.
-      const line = {x1: x, y1: y, x2: 14 + index * 28, y2: roof.height + 8, 'stroke-dasharray': '0 15 500'}
+      const line = {x1: active.x, y1: active.y, x2: 14 + index * 28, y2: roof.height + 8, 'stroke-dasharray': '0 15 500'}
       roof.guides.append(draw('line', {...line, stroke: '#070b12', 'stroke-width': 4}),
         draw('line', {...line, stroke: color(roof.names[index].id), 'stroke-width': 1.7}))
     }
+    for (const {id: own, node} of roof.names) {
+      node.setAttribute('aria-pressed', id === own)
+      node.className = pair ? pair.includes(own) ? 'lit' : 'dim' : focused ? id === own ? 'lit' : 'quiet' : ''
+    }
+    if (pair) {
+      const [a, b] = pair, view = (a, b) => relations[data.factions.find(r => r.id === a).relations[b]].toLowerCase()
+      $('tieTop').replaceChildren(el('h1', 'pair', who(a, shortName(a)), muted('and'), who(b, shortName(b))),
+        el('p', 'text', (view(a, b) === view(b, a) ? view(a, b)[0].toUpperCase() + view(a, b).slice(1) + '.' : shortName(a) + ' to ' + shortName(b) + ': ' + view(a, b) + '. In return: ' + view(b, a) + '.') +
+          (Number.isInteger(score) ? ' Relation ' + score + '.' : '')))
+    } else $('tieTop').replaceChildren(...list([id && el('p', 'kicker', who(id)), el('h1', '', id ? 'Where it stands' : 'Who stands with whom'),
+      el('p', 'text', id ? 'Its relations with the other major factions.' : 'Select a faction or a cell for details.')]))
   }
-  for (const {id, node} of roof.names) {
-    node.title = (state.tab === 'war' ? 'War footing of ' : 'Relations of ') + fullName(id)
-    node.setAttribute('aria-label', node.title)
-    node.setAttribute('aria-pressed', picked === id)
-    node.className = pair ? pair.includes(id) ? 'lit' : 'dim' : focused ? picked === id ? 'lit' : 'quiet' : ''
+  const summary = relationSummary(data.factions, id), view = footing(data.war, id), goals = intentions(id)
+  const between = pinned && footing(data.war, pinned.a).rows.find(r => r.them === pinned.b)
+  if (!changed('tie', [id, pinnedPair, summary, view, goals, state.hours, data.war === undefined])) return
+  const front = ({us, them, lost, won, sectors}, peak, named) => {
+    const name = button('who', () => selectTie(named ? them : us), ...(named ? [] : [hex(color(us)), el('span', '', shortName(us)), muted('v')]), hex(color(them)), el('span', '', shortName(them)))
+    name.dataset.key = 'front/' + us + them
+    const line = twin(name, peak, [lost.credits, color(us), cost(lost)], [won.credits, color(them), cost(won)])
+    line.title = [shortName(us) + ' lost ' + toll(lost), shortName(them) + ' lost ' + toll(won), sectors.length ? 'Heaviest losses: ' + sectors.join(', ') : ''].filter(Boolean).join('\n')
+    return line
   }
-  let title = picked ? fullName(picked) : state.tab === 'war' ? 'The biggest wars' : 'Who stands with whom'
-  if (pair) {
-    const view = (a, b) => relations[data.factions.find(r => r.id === a).relations[b]].toLowerCase()
-    const [a, b] = pair
-    title = view(a, b) === view(b, a) ? shortName(a) + ' and ' + shortName(b) + ': ' + view(a, b)
-      : shortName(a) + ' to ' + shortName(b) + ': ' + view(a, b) + '. In return: ' + view(b, a) + '.'
-  }
-  if (Number.isInteger(score)) title += ' (' + score + ')'
-  $('relationProfile').hidden = !picked || !!pair
-  if ($('relation').textContent !== title) $('relation').textContent = title
+  const rest = view.rows.length - 7, kept = $('tieRest').scrollTop
+  $('tieRest').replaceChildren(...list([
+    pinned && section('Between them', between ? rows(front(between, Math.max(1, between.lost.credits, between.won.credits), false)) : el('p', 'text', 'No confirmed losses against each other in ' + span(state.hours) + '.'),
+      between ? links(link('Open this war', () => openWar(between), 'war')) : null),
+    !pinned && section(id ? 'Its relations' : 'All relations', el('dl', 'stances', ...summary.flatMap(({state: kind, text}) => [
+      el('dt', '', draw('svg', {viewBox: '-10 -11 20 22', 'aria-hidden': 'true'}, cell(0, 0, 10, kind)), relations[kind]), el('dd', '', text)]))),
+    goals.length ? section('What it plans', ...goals.map(([faction, text]) => el('p', 'goal', hex(color(faction)), text))) : null,
+    data.war === undefined ? el('p', 'text', 'Restart the GalNet News server to load the war record.')
+      : section([id ? 'Its wars' : 'The biggest wars', el('small', '', id ? 'Its losses and theirs, Cr' : 'Losses of both sides, Cr')],
+        view.rows.length ? rows(view.rows.slice(0, 7).map(row => front(row, view.peak, !!id))) : null,
+        rest > 0 ? el('p', 'fine', rest + (rest === 1 ? ' smaller war.' : ' smaller wars.')) : null,
+        el('p', 'text', id ? footingSummary(view, state.hours, data.time) : view.rows.length ? null : 'No confirmed losses between factions in ' + span(state.hours) + '.')),
+    links(link('Compare them under Wars', () => openPage('wars', id ?? ''), 'wars'), id && link('Faction profile', () => openProfile(id), 'profile/' + id))]))
+  $('tieRest').scrollTop = kept
 }
+const openWar = ({us, them}) => visit({layer: 'wars', pageSector: '', channel: '', picks: {...state.picks, wars: [us, them].sort().join('+')}})
 
-/* ---------- Your situation and the wire ---------- */
+/* ---------- Your situation and the latest reports ---------- */
 
 function drawYou() {
   const mission = data.missions.find(m => m.tag.startsWith('Active'))
-  if (!changed('you', [mission, data.sector, data.ship, data.offers, data.watching, data.missedIncidents, data.lan, data === demo])) return
-  const parts = mission ? [el('p', 'label', mission.tag), el('h2', '', mission.title), el('p', 'copy', mission.body),
-    ...(mission.reward ? [el('p', 'muted', 'Reward: ' + mission.reward)] : []),
-    button('link', () => { selectLayer('reports'); state.mission = true; render() }, 'Read the briefing')]
-    : [el('h2', '', 'No active mission')]
-  parts.push(el('p', 'here', 'You are in ' + data.sector + ' aboard ' + data.ship),
-    el('p', '', data.offers + (data.offers === 1 ? ' offer' : ' offers') + ' on the mission board'))
-  if (data !== demo && !data.watching) parts.push(el('p', 'muted', 'Waiting for combat and economy reports'))
-  if (data.missedIncidents) parts.push(el('p', 'muted', data.missedIncidents + ' observations missed'))
-  // Phones already have the address.
-  if (data.lan && ['localhost', '127.0.0.1'].includes(location.hostname)) parts.push(el('p', 'muted', 'On your phone: ' + data.lan))
-  $('you').replaceChildren(...parts)
+  // Reports about your property come first. They are the reason to look here.
+  const near = [...data.news, ...(data.wire ?? [])].filter((item, i, all) => item.stake && all.findIndex(o => o.id === item.id) === i).slice(0, 3)
+  if (!changed('you', [mission, near, data.sector, data.ship, data.offers, data.watching, data.missedIncidents, data.lan, data === demo])) return
+  const alert = item => {
+    const node = button('alert', () => openAt(sectorsOf(item).find(name => galaxy?.byName.has(name)), item.id), el('b', '', item.title), el('span', '', item.stake + ' · ' + clock(item.time)))
+    node.dataset.key = 'alert/' + item.id
+    return node
+  }
+  const focused = $('you').contains(document.activeElement) && document.activeElement.dataset.key
+  $('you').replaceChildren(...list([el('h2', '', 'You'), el('p', 'here', [data.sector, data.ship && 'aboard ' + data.ship].filter(Boolean).join(', ')),
+    near.length ? el('div', 'alerts', ...near.map(alert)) : null,
+    mission && el('div', 'mission', el('b', '', mission.title), el('span', '', mission.body), mission.reward ? el('span', 'muted', 'Reward: ' + mission.reward) : null,
+      links(link('Read the briefing', () => { state.mission = true; render() }, 'mission'))),
+    !near.length && !mission && data !== demo ? el('p', 'text', 'No report touches your property right now.') : null,
+    el('p', 'fine', [data.offers + (data.offers === 1 ? ' offer' : ' offers') + ' on the mission board', data !== demo && !data.watching && 'Waiting for combat and economy reports',
+      data.missedIncidents && data.missedIncidents + ' observations missed'].filter(Boolean).join('. ') + '.'),
+    // Phones already have the address.
+    data.lan && ['localhost', '127.0.0.1'].includes(location.hostname) ? el('p', 'fine', 'On your phone: ' + data.lan) : null]))
+  if (focused) [...$('you').querySelectorAll('[data-key]')].find(node => node.dataset.key === focused)?.focus({preventScroll: true})
 }
 
-const wire = () => data.wire?.length ? data.wire : data.news
-function drawWire() {
-  const items = wire()
-  const item = items[wireIndex % items.length]
-  $('next').disabled = items.length < 2
-  $('wire').disabled = !item
-  if (!changed('wire', [item?.id, item?.title])) return
-  $('wire').replaceChildren(...(item ? [el('time', '', clock(item.time)), item.title] : ['No other reports']))
-  $('wire').onclick = () => {
-    openAt(sectorsOf(item).find(name => galaxy?.byName.has(name)), item.id)
-  }
+function drawLatest(news, shown) {
+  const above = new Set([shown.id, ...news.filter(item => item.id !== shown.id).slice(0, 3).map(item => item.id)])
+  const items = [...news, ...(data.wire ?? []).filter(item => !state.channel || item.channels.includes(state.channel))]
+    .filter((item, i, all) => !above.has(item.id) && all.findIndex(o => o.id === item.id) === i).sort((a, b) => b.time - a.time).slice(0, 14)
+  if (!changed('latest', items.map(item => [item.id, item.title, item.time]))) return
+  const focused = $('latest').contains(document.activeElement) && document.activeElement.dataset.key
+  $('latest').replaceChildren(el('h2', '', 'Latest'), items.length ? el('div', 'wire', ...items.map(item => {
+    const node = button('', () => openAt(sectorsOf(item).find(name => galaxy?.byName.has(name)), item.id), el('time', '', clock(item.time)), el('span', '', item.title))
+    node.dataset.key = 'wire/' + item.id
+    return node
+  })) : el('p', 'text', 'No other reports.'))
+  if (focused) [...$('latest').querySelectorAll('[data-key]')].find(node => node.dataset.key === focused)?.focus({preventScroll: true})
 }
-$('next').onclick = () => { wireIndex++; drawWire() }
-const calm = matchMedia('(prefers-reduced-motion: reduce)')
-setInterval(() => {
-  if (!newsView.hidden && !calm.matches && !document.querySelector('footer:hover,footer:focus-within')) { wireIndex++; drawWire() }
-}, 8000)
 
 /* ---------- Live data ---------- */
 
@@ -1279,7 +1393,7 @@ async function poll() {
   if (newsView.hidden) return
   const mine = ++request
   try {
-    // A sector page needs every report, not only the front page.
+    // A sector needs every report, not only the front page.
     const query = state.sector ? '&view=all&channel=' : '&view=' + state.view + '&channel=' + state.channel
     const panel = state.profile ? '&page=profile&faction=' + encodeURIComponent(state.profile) : state.directory ? '&page=factions' : PAGES.includes(state.layer) ? '&page=' + state.layer
       : {losses: '&losses=1', trade: '&risk=1', empire: '&risk=1', plans: '&invasions=1'}[state.layer] ?? ''
@@ -1288,9 +1402,8 @@ async function poll() {
     if (request !== mine) return
     if (!validFrame(frame)) throw Error('No fresh snapshot')
     if (data !== demo && data.run !== frame.run) {
-      lastMapPath = null
-      lossReturn = lossScroll = null
-      Object.assign(state, {sector: '', lossSector: '', riskSector: '', planSector: '', pageSector: '', expanded: null, id: null, mission: false})
+      lastMapPath = restore = null
+      Object.assign(state, {sector: '', lossSector: '', riskSector: '', planSector: '', pageSector: '', picks: {}, trail: [], id: null, mission: false})
     }
     data = edition(frame)
     if (secret) for (const list of ['news', 'wire']) data[list] = withoutIntel(data[list])
@@ -1318,13 +1431,14 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refresh()
 })
 
+const shared = {$, el, draw, button, hex, mix, changed, state, render, storyRow, openAt, openProfile, write, narrow, ...tools}
 try {
   const {riskPanel} = await import('./risk.mjs')
-  risk = riskPanel({$, el, button, hex, changed, state, render, storyRow, about})
+  risk = riskPanel({...shared, pickSector: name => readSector(name)})
 } catch (error) { console.error(error) }
 try {
   const {invasionPanel} = await import('./invasions.mjs')
-  invasions = invasionPanel({$, el, button, hex, changed, state, render, storyRow, openAt, faction: chosen, hidden: () => secret, about})
+  invasions = invasionPanel({...shared, faction: () => state.channel || null, hidden: () => secret})
 } catch (error) { console.error(error) }
 // Every way out of a profile leaves a way back to it.
 const readSector = name => visit({layer: 'reports', sector: name, channel: '', id: null})
@@ -1332,21 +1446,26 @@ function visitOwner(name) {
   if (owners[name] && owners[name] !== 'ownerless') openProfile(owners[name])
   else readSector(name)
 }
+// Opens a page for one faction. Smaller ones have no channel, so only some pages can show them alone.
+function openPage(layer, id, ware = '') {
+  const major = data.factions.some(f => f.id === id), views = {economies: 'factories', supply: ware ? 'stations' : 'wares', strength: 'fleets', territory: 'changes'}
+  visit({layer, id: null, channel: major ? id : '', tie: null, ...(layer === 'reports' ? {view: 'all', sector: ''} : {[PANELS[layer] ?? 'pageSector']: ''}),
+    picks: {...state.picks, wars: undefined, plans: undefined, wares: undefined, stations: undefined, [layer]: id || undefined, factories: id || undefined},
+    ...(views[layer] ? {views: {...state.views, [layer]: views[layer]}} : {}), ...(layer === 'plans' ? {planView: 'operations'} : {}),
+    ...(layer === 'supply' ? {trade: {...NO_TRADE, ware, owner: major ? '' : id}} : {})})
+}
 try {
   const {pagesPanel} = await import('./pages.mjs')
-  pages = pagesPanel({$, el, draw, button, hex, mix, changed, state, render, storyRow, about, openAt, openProfile, intentions, hidden: () => secret,
-    holder: name => owners[name], pickSector: readSector, pickOperator, operator,
-    openWar: key => visit({layer: 'wars', openWar: key, pageSector: '',
+  pages = pagesPanel({...shared, intentions, hidden: () => secret, holder: name => owners[name], pickSector: readSector, pickOperator, operator, openPage,
+    openWar: key => visit({layer: 'wars', pageSector: '', picks: {...state.picks, wars: key},
       // An explicit profile link takes priority over an unrelated channel inherited from another page.
       channel: key.split('+').includes(state.channel) ? state.channel : ''}),
-    // Opens a page for one faction. Smaller ones have no channel, so only some pages can show them alone.
-    openPage: (layer, id) => visit({layer, faction: null, sides: [], expanded: layer === 'losses' ? id : null, id: null,
-      channel: data.factions.some(f => f.id === id) ? id : '', ...(PANELS[layer] ? {[PANELS[layer]]: ''} : {sector: '', view: 'all'}),
-      ...(layer === 'supply' ? {trade: {...NO_TRADE, owner: data.factions.some(f => f.id === id) ? '' : id}} : {})})})
+    openStations: sector => visit({layer: 'supply', pageSector: sector, channel: '', trade: NO_TRADE, views: {...state.views, supply: 'stations'}, picks: {...state.picks, stations: undefined}})})
 } catch (error) { console.error(error) }
 try {
   buildMap(await import('./galaxy.mjs'))
-} catch {
+} catch (error) {
+  console.error(error)
   $('map').append(el('p', 'notice', 'Restart the GalNet News server to load the galaxy map.'))
 }
 // Keep real links for bookmarks and modified clicks. Ordinary clicks switch
@@ -1355,7 +1474,7 @@ let navigation = 0
 async function route(initial = false) {
   const turn = ++navigation
   const target = new URLSearchParams(location.hash.slice(1))
-  const sector = plain(target.get('sector')), faction = target.get('faction'), story = Number(target.get('story'))
+  const sector = plain(target.get('sector')), faction = target.get('faction'), story = Number(target.get('story')), chapter = target.get('section')
   if (location.pathname === '/map') {
     const resume = lastMapPath === location.pathname + location.hash
     try {
@@ -1368,8 +1487,10 @@ async function route(initial = false) {
       mapView.hidden = false
       $('openMap').removeAttribute('title')
       document.title = 'GalNet News · Galaxy map'
+      // The section that was open returns as it was left. The others start at their latest page.
+      for (const node of mapRoot.querySelectorAll('nav [data-name]')) node.href = node.dataset.name === chapterOf(state.layer) ? '/' : '/#section=' + encodeURIComponent(node.dataset.name)
       map.showMap(resume ? null : sector, state.hours)
-      if (!initial) mapRoot.getElementById('backNews').focus({preventScroll: true})
+      if (!initial) [...mapRoot.querySelectorAll('nav [aria-current]')].find(node => node.getClientRects().length)?.focus({preventScroll: true})
       return
     } catch (error) {
       if (turn !== navigation) return
@@ -1383,21 +1504,24 @@ async function route(initial = false) {
   mapView.hidden = true
   newsView.hidden = false
   document.title = 'GalNet News · X4: Foundations'
+  const fresh = {profile: null, directory: false, trail: []}
   if (/^[a-z_]{1,40}$/.test(faction ?? '')) {
     history.replaceState(null, '', '/')
-    Object.assign(state, {profile: null, directory: false, trail: []})
+    Object.assign(state, fresh)
     openProfile(faction)
     if (data === demo) refresh()
     window.scrollTo(0, 0)
   } else if (galaxy?.byName.has(sector)) {
     history.replaceState(null, '', '/')
-    Object.assign(state, {profile: null, directory: false, trail: []})
-    if (story) openStory(story, {sector, channel: ''})
-    else {
-      state.layer = 'reports'
-      pickSector(sector)
-    }
+    Object.assign(state, fresh, {layer: 'reports'})
+    if (story) opening = story
+    pickSector(sector, story || null)
     if (data === demo) refresh()
+    window.scrollTo(0, 0)
+  } else if (Object.hasOwn(CHAPTERS, chapter ?? '')) {
+    history.replaceState(null, '', '/')
+    selectLayer(lastPage[chapter])
+    refresh()
     window.scrollTo(0, 0)
   } else {
     if (returning) window.scrollTo(0, newsScroll)
@@ -1405,8 +1529,8 @@ async function route(initial = false) {
   }
   if (returning) {
     lastContext = newsContext()
-    if (lastMapPath) $('openMap').href = lastMapPath
-    $('openMap').focus({preventScroll: true})
+    if (lastMapPath) $('openMap').href = dockMap.href = lastMapPath
+    if (!chapter) $('openMap').focus({preventScroll: true})
   }
 }
 function switchView(event) {
@@ -1418,6 +1542,7 @@ function switchView(event) {
   route()
 }
 $('openMap').addEventListener('click', switchView)
+dockMap.addEventListener('click', switchView)
 mapRoot.addEventListener('click', switchView)
 addEventListener('popstate', () => route())
 status('Demo')

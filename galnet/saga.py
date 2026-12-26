@@ -238,13 +238,13 @@ class Saga:
                      f"{g} {self.side} outlast {wave} at {sector} but lose {theirs} ships")
             first = (f"{sentence(self.the(self.g))} still {_verb(self.g, 'has', 'have')} {battle.count(self.now[1], 'warship')} in {sector} "
                      f"after {battle.elapsed(fought)} of {'attacks by' if self.holder == self.g else 'fighting with'} {self.the(self.v)}.")
-            return title, [first, "The attacking fleet is gone." if not self.now[0] else ""]
+            return title, [first, f"The latest survey found no {v} warships there." if not self.now[0] else ""]
         latest = self.assaults[-1]
         sites = self.lost(self.g, latest["since"], latest["gone"], self.v, asset="station")
         razed = f"{g} {station(sites[0])}" if len(sites) == 1 else f"{len(sites)} {g} stations"
         title = (f"{sentence(wave)} destroys {razed} in {sector}" if sites else f"Battle at {sector} leaves "
                  f"{ours + theirs} {'' if ours and theirs else (v if ours else g) + ' '}ships destroyed")
-        return title, [f"Fighting goes on in {sector} after {battle.elapsed(fought)}, although most of the {v} fleet is gone." if ongoing else
+        return title, [f"Fighting goes on in {sector} after {battle.elapsed(fought)}." if ongoing else
                        f"The battle in {sector} is over after {battle.elapsed(fought)}."]
 
     def wave(self, i):
@@ -409,6 +409,10 @@ def _openings(db, run, sector, start, end, sides):
     return sorted(set(found))
 
 
+def public_copy(item):
+    return dict(title=item["title"], body=item["body"], notes=item.get("notes", []), timeline=item["facts"].get("timeline"))
+
+
 def tell(db, run, item, field, names):
     """A patch for one report, or nothing if the surveys show no assault to tell of."""
     facts, sector = item["facts"], item["location"]
@@ -435,6 +439,6 @@ def tell(db, run, item, field, names):
     if not saga.assaults or not saga.now:
         return {}  # Every ending says how things stand, and that takes a recent survey.
     title, body, spare = saga.write()
-    public = {k: item[k] for k in ("title", "body", "notes") if k in item} | {"timeline": facts.get("timeline")}
+    public = public_copy(item)
     return dict(title=title, body=body, notes=[*spare, *(n for n in item.get("notes", ()) if not n.startswith("Fighting resumed after")), SOURCE],
                 facts=dict(facts, timeline=saga.timeline(), public=public))

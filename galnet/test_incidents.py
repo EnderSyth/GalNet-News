@@ -221,6 +221,18 @@ class IncidentTests(unittest.TestCase):
         self.desk.observe(dict(sample(12, session="different"), incidents=[signal(1, 12)]))
         self.assertEqual([a["tag"] for a in self.desk.edition()["news"]], ["Briefing"])
 
+    def test_a_dismantled_station_counts_at_its_highest_value_in_the_attack(self):
+        def siege(n, t, credits, kind="hit"):
+            return signal(n, t, kind, credits, code="STA-001", asset="station")
+        self.send(10, siege(1, 10, 90_000_000))  # An earlier attack, before the owner took modules down.
+        for n, (t, credits) in enumerate(((600, 15_000_000), (850, 27_000_000), (1100, 4_000_000), (1350, 114_261)), 2):
+            self.send(t, siege(n, t, credits))
+        self.send(1360, siege(6, 1360, 114_261, "loss"))
+        report, = [a for a in self.send(1740) if a["tag"] == "Losses"]
+        self.assertEqual(report["facts"]["credits"], 27_000_000)
+        self.assertIn("27 million Cr", report["body"])
+        self.assertEqual(self.desk.db.execute("SELECT credits FROM war_log").fetchone()[0], 27_000_000)
+
     def test_battle_requires_distinct_targets_and_expires(self):
         self.assertFalse(self.send(10, *[signal(i, 10, "hit", code="AAA-000") for i in range(1, 12)]))
         self.assertFalse(self.send(150, *[signal(i, 150, "hit") for i in range(12, 16)]))

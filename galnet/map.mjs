@@ -15,7 +15,7 @@ function el(tag, cls, ...children) {
 }
 const canvas = $('canvas'), ctx = canvas.getContext('2d')
 const calm = matchMedia('(prefers-reduced-motion:reduce)')
-const BG = [0, 0, 0], GATE = '#909497', ROAD = '#4db5ff', FONT = 'Bahnschrift,"Segoe UI",sans-serif'
+const BG = [7, 11, 18], GATE = '#8595ac', ROAD = '#4db5ff', FONT = '"Saira Semi Condensed",Bahnschrift,"Segoe UI",sans-serif'
 // Opaque blends keep links from showing through the sectors.
 const mix = (tint, k) => 'rgb(' + [1, 3, 5].map((i, n) => Math.round(parseInt(tint.slice(i, i + 2), 16) * k + BG[n] * (1 - k))).join() + ')'
 const REALMS = {pioneers: 'Pioneers', kaori: 'Quettanauts', player: 'Yours'}  // Short names that only work before a noun.
@@ -219,7 +219,7 @@ function sectorTexture() {
 function sectorSurface(s, x, y, r, id) {
   const hue = tint(id), radius = r - Math.min(1.5, r * .04)
   hexagon(x, y, radius)
-  if (r < 36) ctx.fillStyle = mix(hue, id === 'ownerless' ? .08 : .19)
+  if (r < 36) ctx.fillStyle = mix(hue, id === 'ownerless' ? .2 : .42)
   else {
     const shade = ctx.createRadialGradient(x, y, 0, x, y, r)
     const k = id === 'ownerless' ? .47 : 1
@@ -301,7 +301,7 @@ function draw(now) {
   if (position && !flight) view = centered(...position, view.k)
   const ratio = devicePixelRatio || 1
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-  ctx.fillStyle = '#000'
+  ctx.fillStyle = '#070b12'
   ctx.fillRect(0, 0, size.w, size.h)
   ctx.lineJoin = 'round'
   marks = []
@@ -312,7 +312,7 @@ function draw(now) {
     const [x, y] = toScreen([c.x, c.y])
     if (!onScreen(x, y, c.r * k) || !c.ids.some(visible)) continue
     hexagon(x, y, c.r * k - 1)
-    ctx.strokeStyle = '#64686b'
+    ctx.strokeStyle = '#2b3a4e'
     ctx.lineWidth = 1
     ctx.stroke()
   }
@@ -335,7 +335,7 @@ function draw(now) {
   for (const {s, at: [x, y], r} of shown) {
     if (visible(s.id)) sectorSurface(s, x, y, r, ownerOf(s))
   }
-  ctx.strokeStyle = '#505357'
+  ctx.strokeStyle = '#40536b'
   ctx.lineWidth = Math.min(3, .8 + k / 40)
   lines('gate')
   if (show.highways) {
@@ -371,7 +371,7 @@ function draw(now) {
       const g = show.hidden || !gate.to || seen.connected(s.id, gate.x, gate.y)
         ? gate : {...gate, to: null, unknown: true}
       const [gx, gy] = toScreen(place(s, g.x, g.y)), gr = Math.min(13, 4 + r / 55)
-      symbol(gx, gy, gr, {kind: g.kind === 'accelerator' ? 'accelerator' : 'gate'}, g.to ? GATE : '#62666a')
+      symbol(gx, gy, gr, {kind: g.kind === 'accelerator' ? 'accelerator' : 'gate'}, g.to ? GATE : '#53657b')
       marks.push({type: 'gate', item: g, sector: s, x: gx, y: gy, r: gr})
       if (r > 330 && g.to) {
         ctx.textAlign = 'center'
@@ -408,7 +408,7 @@ function draw(now) {
       if (used.some(u => Math.abs(u.x - x) < u.half + half && Math.abs(u.y - y) < 20)) continue
       used.push({x, y, half})
       taken.push([x - half, y - px * .6, x + half, y + px * .6])
-      text(name, x, y + px * .35, px, '#bfc2c5')
+      text(name, x, y + px * .35, px, '#c3cddb')
     }
     for (const s of important()) {
       const [x, y] = toScreen([s.x, s.y]), r = s.r * k, px = 12
@@ -435,11 +435,11 @@ function draw(now) {
       if (!cut || Math.max(...cut.map(w => ctx.measureText(w).width)) > r * (top ? 1.45 : 1.8)) continue
       ctx.textAlign = 'center'
       const base = top ? y - r * .866 + px + 6 : y + px * .35 - px * .55
-      cut.forEach((w, i) => text(w, x, base + i * px * 1.1, px, '#bfc2c5'))
+      cut.forEach((w, i) => text(w, x, base + i * px * 1.1, px, '#c3cddb'))
       continue
     }
     ctx.textAlign = 'center'
-    text(label, x, top ? y - r * .866 + px + 6 : y + px * .35, px, '#bfc2c5')
+    text(label, x, top ? y - r * .866 + px + 6 : y + px * .35, px, '#c3cddb')
   }
 
   drawSelection()
@@ -600,7 +600,7 @@ function icon(item, id) {
 }
 function row(item, side, note, more = '') {
   if (item.id && item.id === live?.player?.id) note = ['You are aboard', note].filter(Boolean).join(' · ')
-  const node = el('button', 'row', icon(item, item.owner), el('b', '', item.name || item.id), el('small', '', side), note ? el('small', 'under', note) : null)
+  const node = el('button', 'item', icon(item, item.owner), el('b', '', item.name || item.id), el('small', '', side), note ? el('small', 'under', note) : null)
   node.title = (item.name || '') + ' ' + item.id + more
   node.onclick = () => pick({object: item.id}, true)
   node.setAttribute('aria-current', picked?.object === item.id)
@@ -617,9 +617,9 @@ function sectorDetail(s) {
   if (!visible(s.id)) return [el('h2', '', 'Undiscovered sector'), el('p', 'quiet', 'Your own map does not show this sector yet.')]
   const id = ownerOf(s), you = here(), away = you && distance(atlas, you.sector, s.id, seen.routes)
   const acts = el('div', 'acts')
-  const link = el('a', '', 'Read its reports in GalNet News')
+  const link = el('a', 'link', 'Read its reports')
   link.href = '/#sector=' + encodeURIComponent(s.name)
-  const zoom = el('button', '', 'Zoom here')
+  const zoom = el('button', 'link', 'Zoom here')
   zoom.onclick = () => fly(sectorView(s))
   acts.append(link, zoom)
   const parts = [el('h2', '', s.name),
@@ -627,11 +627,11 @@ function sectorDetail(s) {
     el('p', 'quiet', away == null ? (you ? 'No known route' : '') : away === 0 ? 'You are here.' : count(away, 'sector') + ' away from you'), acts]
   const threats = show.plans && !secret ? plans.filter(p => plain(p.sector) === s.name) : []
   if (threats.length) parts.push(el('h3', '', 'Invasion plans'), ...threats.map(p =>
-    el('div', 'row', icon(null, p.faction), el('b', '', fullName(p.faction)), el('small', '', {attacking: 'Attacking', preparing: 'Preparing', retreating: 'Withdrawing'}[p.phase] ?? ''))))
+    el('div', 'item', icon(null, p.faction), el('b', '', fullName(p.faction)), el('small', '', {attacking: 'Attacking', preparing: 'Preparing', retreating: 'Withdrawing'}[p.phase] ?? ''))))
   if (live) {
     const ships = live.ships.filter(i => i.sector === s.id), stations = live.stations.filter(i => i.sector === s.id)
     const mine = ships.filter(i => i.owner === YOURS)
-    if (ships.length) parts.push(el('h3', '', 'Ships in view'), ...strength(ships).map(side => el('div', 'row', icon(null, side.owner),
+    if (ships.length) parts.push(el('h3', '', 'Ships in view'), ...strength(ships).map(side => el('div', 'item', icon(null, side.owner),
       el('b', '', side.owner === YOURS ? 'Yours' : fullName(side.owner)), el('small', '', count(side.ships, 'ship') + (side.armed ? ', ' + side.armed + ' combat' : '')))))
     else parts.push(el('h3', '', 'Ships in view'), el('p', 'quiet', live.missing.some(k => k === 'own' || k === 'contacts') || live.truncated.length
       ? 'Ship survey incomplete.' : 'No ships in view.'))
@@ -642,7 +642,7 @@ function sectorDetail(s) {
   }
   const stories = show.reports ? (news?.news ?? []).filter(n => sectorsOf(n).includes(s.name)) : []
   if (stories.length) parts.push(el('h3', '', 'Reports in ' + span(range)), ...stories.slice(0, 6).map(n => {
-    const node = el('a', 'row story', el('b', '', n.title), el('small', '', clock(n.time)), el('small', 'under', kind(n)))
+    const node = el('a', 'item story', el('b', '', n.title), el('small', '', clock(n.time)), el('small', 'under', kind(n)))
     node.style.setProperty('--story', storyColor(n))
     node.href = link.href + (n.id == null ? '' : '&story=' + n.id)
     node.title = 'Read this report in GalNet News'
@@ -657,7 +657,7 @@ function objectDetail(item) {
   if (item.id && you?.id === item.id) facts.push('You are aboard')
   if (item.docked) facts.push('Docked')
   const acts = el('div', 'acts')
-  const follow = el('button', '', following ? 'Stop following' : 'Follow')
+  const follow = el('button', 'link', following ? 'Stop following' : 'Follow')
   follow.setAttribute('aria-pressed', following)
   follow.onclick = () => {
     keys.clear()
@@ -665,7 +665,7 @@ function objectDetail(item) {
     if (following && s && s.r * view.k < 150) fly({...sectorView(s)})
     details(); redraw()
   }
-  const open = el('button', '', 'Show its sector')
+  const open = el('button', 'link', 'Show its sector')
   open.onclick = () => pick({sector: item.sector}, true)
   if (isShip(item)) acts.append(follow)
   if (s) acts.append(open)
@@ -698,7 +698,7 @@ function propertyDetail() {
   return parts
 }
 function sectorRow(s, side) {
-  const node = el('button', 'row', icon(null, ownerOf(s)), el('b', '', s.name), el('small', '', side))
+  const node = el('button', 'item', icon(null, ownerOf(s)), el('b', '', s.name), el('small', '', side))
   node.onclick = () => pick({sector: s.id}, true)
   return node
 }
@@ -918,7 +918,7 @@ $('me').onclick = () => {
 $('search').oninput = details
 $('search').onkeydown = e => {
   if (e.key === 'Escape') { e.target.value = ''; details() }
-  if (e.key === 'Enter') $('detail').querySelector('button.row')?.click()
+  if (e.key === 'Enter') $('detail').querySelector('button.item')?.click()
 }
 for (const [key, [label]] of Object.entries(LAYERS)) {
   const node = el('button', '', label)
@@ -936,11 +936,11 @@ for (const [key, [label]] of Object.entries(LAYERS)) {
     details()
     redraw()
   }
-  $('layers').append(node)
+  $('shown').append(node)
 }
 
 function legend() {
-  $('legend').hidden = !keyed
+  $('key').hidden = !keyed
   $('showLegend').setAttribute('aria-expanded', String(keyed))
   if (!keyed) return
   const shape = (tagName, attributes) => {
@@ -956,7 +956,7 @@ function legend() {
   const contact = stance => contactColor({owner: 'argon', stance}, false)
   const ring = dash => six({stroke: tint('split'), 'stroke-width': 2.2, 'stroke-dasharray': dash}, 10)
   const rows = [
-    [[six({fill: mix(tint('argon'), .25), stroke: tint('argon'), 'stroke-width': 1.6})], 'Sector, in the color of its owner'],
+    [[six({fill: mix(tint('argon'), .42), stroke: tint('argon'), 'stroke-width': 1.6})], 'Sector, in the color of its owner'],
     [[six({fill: mix(tint('ownerless'), .2), stroke: tint('ownerless'), 'stroke-width': 1.6})], 'Unclaimed sector'],
     [[line(GATE)], 'Jump gate connection'],
     show.highways && [[line(ROAD, '4 2.5')], 'Superhighway'],
@@ -967,7 +967,7 @@ function legend() {
     show.reports && [[dot('#fff')], 'Reports from this sector'],
     ...(show.plans && !secret ? [[[ring('none')], 'Invasion under way'], [[ring('5 3')], 'Invasion in preparation'], [[ring('1.5 3')], 'Attackers withdrawing']] : [])
   ].filter(Boolean)
-  $('legend').replaceChildren(...rows.map(([shapes, text]) => {
+  $('key').replaceChildren(...rows.map(([shapes, text]) => {
     const svg = shape('svg', {viewBox: '0 0 24 24', 'aria-hidden': 'true'})
     svg.append(...shapes)
     return el('p', '', svg, el('span', '', text))

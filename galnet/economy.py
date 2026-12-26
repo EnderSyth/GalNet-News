@@ -23,6 +23,7 @@ DAY = 86400
 # never claim that an operator controls the sector where its station trades.
 NETWORK = {"pioneers": "terran", "ministry": "teladi"}
 FIELDS = ("target", "current", "incoming", "uncovered", "credits")
+SITE_LIMIT = 8
 
 
 def setup(db):
@@ -184,6 +185,15 @@ def _sample(items):
     return result
 
 
+def station_snapshot(ranked):
+    """Keep the largest gaps and an exact subtotal for the rest of this report."""
+    keys = ("time", "code", "stationName", "owner", "sector", *FIELDS)
+    data = dict(stationReadings=[{k: e[k] for k in keys if k in e} for e in ranked[:SITE_LIMIT]])
+    if len(ranked) > SITE_LIMIT:
+        data["remainingStations"] = _sample(ranked[SITE_LIMIT:])
+    return data
+
+
 def _compose(group, ware, latest, stats, trend, old, names):
     recovered = trend == "recovered"
     latest.sort(key=lambda e: e["credits"], reverse=True)
@@ -218,6 +228,8 @@ def _compose(group, ware, latest, stats, trend, old, names):
         body = f"{subject} {'has' if sites == 1 else 'have'} cleared the reported shortage. {cause}"
         facts.update(credits=0, uncovered=0, crisis=False)
     else:
+        # Raw observations are compacted and expire before the story does.
+        facts.update(station_snapshot(latest))
         facts["crisis"] = (len(scope) >= 3 and sites >= 4 and stats["credits"] >= 50_000_000 and
                            stats["uncovered"] >= stats["target"] * .75)
         facts["stockShare"] = round(100 * stats["current"] / stats["target"], 1) if stats["target"] else 0

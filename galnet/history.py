@@ -13,10 +13,10 @@ from xml.etree import ElementTree as ET
 import zlib
 
 if __package__:
-    from . import threats
+    from . import industry, threats
     from .newsroom import FACTIONS, DESK_LIMIT
 else:
-    import threats
+    import industry, threats
     from newsroom import FACTIONS, DESK_LIMIT
 
 LOAD = re.compile(rb"\[Init\s*\]\s+([\d.]+) Loading saved game '([A-Za-z0-9_-]+)', second pass")
@@ -75,6 +75,7 @@ class SavedNews:
     fingerprint: str
     stories: list
     standings: dict | None = None  # The player's relation with each faction.
+    factories: dict | None = None
 
 
 def _open(path):
@@ -105,6 +106,11 @@ def read_save(path, saved_at=None, campaign=None, time_range=None):
                 or (time_range and not time_range[0] <= game_time <= time_range[1])):
             return None
         reports = {}
+        # Bootstrap the loaded game only. Once playing, the live survey
+        # supersedes it. Autosaves do not need another factory scan.
+        factories = industry.Factories() if time_range is None else None
+        if factories:
+            factories.feed(buf)
         while True:
             # Either section can be omitted when empty.
             marker = re.search(rb"<(log|messages)>", buf)
@@ -112,6 +118,8 @@ def read_save(path, saved_at=None, campaign=None, time_range=None):
                 chunk = stream.read(256 * 1024)
                 if not chunk:
                     break
+                if factories:
+                    factories.feed(chunk)
                 buf = buf[-12:] + chunk
                 continue
             section = marker[1].decode("ascii")
@@ -149,7 +157,8 @@ def read_save(path, saved_at=None, campaign=None, time_range=None):
     if (before.st_mtime_ns, before.st_size, before.st_ino) != (after.st_mtime_ns, after.st_size, after.st_ino):
         return None
     return SavedNews(guid, game_time, fingerprint,
-                     sorted(reports.values(), key=lambda story: story["time"])[-DESK_LIMIT:], standings)
+                     sorted(reports.values(), key=lambda story: story["time"])[-DESK_LIMIT:], standings,
+                     factories and factories.owners or None)
 
 
 def profile_path():
@@ -405,6 +414,9 @@ class SaveHistory:
         else:
             desk.remember_save(self.run, saved.fingerprint, saved.stamp)
         threats.remember(desk.db, self.run, saved.stamp, saved.standings)
+        if opening:
+            desk.factories = (dict(run=self.run, time=saved.stamp, owners=saved.factories, source="save")
+                              if saved.factories else None)
         self.campaign = saved.campaign
         if saved.stories:
             desk.import_news(self.run, saved.stories)

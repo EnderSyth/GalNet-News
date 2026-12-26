@@ -1,11 +1,26 @@
 // Drag the line between two sections to resize them. Each size is a share of the parent, so it follows the window.
 // The stylesheet reads it as a custom property and keeps both sides usable.
 const KEY = 'galnet.layout'
-const SIZES = ['news', 'lead', 'stories', 'band', 'you', 'panel']
+const SIZES = ['side', 'three', 'chart', 'latest', 'panel']
 // A pinned overlay, a phone on its side and a full window each keep their own sizes.
 const flat = matchMedia('(max-width:900px) and (max-height:34rem) and (min-width:36rem)')
 const narrow = matchMedia('(max-width:900px)')
 const shape = () => flat.matches ? 'flat' : narrow.matches ? 'tall' : 'wide'
+
+// On desktop the article stays on the left and the report picker sits below
+// the map. On a phone the selected row expands to include the map and story.
+export function placeReports($, details, columns, front) {
+  const reports = $('reports'), home = narrow.matches ? $('front').parentElement : $('rests')
+  if (reports.parentElement !== home) {
+    // On rotation the map may still be a descendant of the selected row.
+    if (reports.contains(details)) columns.append(details)
+    home.append(reports)
+  }
+  reports.hidden = front
+  $('front').hidden = narrow.matches && !front
+  return $('front').hidden
+}
+
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem(KEY)) ?? {} } catch {}
 

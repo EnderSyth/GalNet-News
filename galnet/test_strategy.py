@@ -65,6 +65,24 @@ class StrategyTests(unittest.TestCase):
         self.assertTrue(powers["argon"]["supplied"])
         self.assertFalse(powers["teladi"]["supplied"])
 
+    def test_sales_queries_only_run_for_markets_and_reuse_the_current_minute(self):
+        board = strategy.Board()
+        risks = {1: dict(traffic=dict(ready=False, sectors={}), groups=[])}
+        with mock.patch.object(strategy, 'sales', wraps=strategy.sales) as measured:
+            board.read(self.desk, (1,), risks, market=False)
+            measured.assert_not_called()
+            self.db.execute("INSERT INTO trade_sale VALUES(?,?,?,?,?,?,?)",
+                            (self.run_id, 7000, 'argon', 'teladi', 1250, 50, 'energycells'))
+            first = board.read(self.desk, (1,), risks)[1]
+            self.assertEqual(first['market']['sales']['pairs'], [['argon','teladi',1,50 * 16,0]])
+            self.assertNotIn('market', strategy.view(first, 'strength'))
+            self.desk.frame['time'] += 15
+            board.read(self.desk, (1,), risks)
+            measured.assert_called_once()
+            self.desk.frame['time'] += 45
+            board.read(self.desk, (1,), risks)
+            self.assertEqual(measured.call_count, 2)
+
     def test_replacement_covers_combat_ships_while_both_records_exist(self):
         self.lose(4000, "argon", "xenon", credits=50 * M)  # Before the first recorded delivery.
         self.launch(5000, "argon", credits=9 * M)

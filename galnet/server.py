@@ -17,10 +17,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from socketserver import TCPServer
 if __package__:
+    from . import editor_cli, editor as front_editor
     from .newsroom import Newsroom, valid, HOURS, DEFAULT_HOURS, FACTIONS, ARTICLE_LIMIT
     from .history import SaveHistory, ui_reload
     from . import rewrite, incidents, intel, combat, frontpage, collection, risk, invasions, strategy, livemap, icons
 else:
+    import editor_cli, editor as front_editor
     from newsroom import Newsroom, valid, HOURS, DEFAULT_HOURS, FACTIONS, ARTICLE_LIMIT
     from history import SaveHistory, ui_reload
     import rewrite, incidents, intel, combat, frontpage, collection, risk, invasions, strategy, livemap, icons
@@ -58,9 +60,10 @@ IDLE = 20  # Seconds without a reader before the pages stop being rebuilt. Recor
 FILES = {"/": ("index.html", "text/html"), "/app.mjs": ("app.mjs", "text/javascript"),
          "/feed.mjs": ("feed.mjs", "text/javascript"), "/app.css": ("app.css", "text/css"),
          "/split.mjs": ("split.mjs", "text/javascript"), "/split.css": ("split.css", "text/css"),
-         "/risk.mjs": ("risk.mjs", "text/javascript"), "/risk.css": ("risk.css", "text/css"),
-         "/invasions.mjs": ("invasions.mjs", "text/javascript"), "/invasions.css": ("invasions.css", "text/css"),
+         "/risk.mjs": ("risk.mjs", "text/javascript"),
+         "/invasions.mjs": ("invasions.mjs", "text/javascript"),
          "/pages.mjs": ("pages.mjs", "text/javascript"), "/pages.css": ("pages.css", "text/css"),
+         "/industry.mjs": ("industry.mjs", "text/javascript"), "/table.mjs": ("table.mjs", "text/javascript"),
          "/profile.mjs": ("profile.mjs", "text/javascript"), "/trend.mjs": ("trend.mjs", "text/javascript"),
          "/galaxy.mjs": ("galaxy.mjs", "text/javascript"),
          "/map": ("map.html", "text/html"), "/map.mjs": ("map.mjs", "text/javascript"), "/map.css": ("map.css", "text/css"),
@@ -145,6 +148,14 @@ def network_address():
         return None
 
 
+def select_page(frame, pool, hours=DEFAULT_HOURS, view="front", channel=""):
+    """Keep editorial selection identical for readers and the optional front-page editor."""
+    here, assets = frame["sector"], frame.get("assets", {})
+    stakes = {i["id"]: intel.stake(i, here, assets, frame.get("playerOrganization")) for i in pool}
+    return frontpage.select(pool, frame["time"], hours, view, channel, here,
+                            {k: bonus for k, (_, bonus) in stakes.items()}), stakes
+
+
 class Companion(ThreadingHTTPServer):
     """Sample on the server loop, even with zero tabs open. Readers share one edition."""
 
@@ -159,6 +170,8 @@ class Companion(ThreadingHTTPServer):
 
     def __init__(self, desk, address=("127.0.0.1", 8474), history=None, lan=False):
         self.desk = desk
+        self.live = True
+        self.editor = None
         self.lan = lan
         self.game_handle = None
         self.history = history
@@ -171,6 +184,7 @@ class Companion(ThreadingHTTPServer):
         self.refreshed.set()
         # Only the pages that show the strategy figures need them, so skip the work until one is open.
         self.last_page, self.planned, self.strategies = float("-inf"), threading.Event(), strategy.Board()
+        self.last_market = float("-inf")
         self.next_warning = 0
         self.timings, self.next_report = {}, time.monotonic() + 60
         super().__init__(address, Handler)
@@ -199,9 +213,13 @@ class Companion(ThreadingHTTPServer):
             logging.debug("Companion timings, count and mean / peak ms: %s", ", ".join(
                 f"{stage} {count}x {total / count:.2f} / {peak:.2f}" for stage, (count, total, peak) in timings.items()))
 
-    def wake(self, page=None):
+    def wake(self, page=None, market=False):
         """A timed-out reader must not receive an edition from before the idle period."""
         self.last_read = time.monotonic()
+        if market:
+            if self.last_read - self.last_market > IDLE:
+                self.planned.clear()
+            self.last_market = self.last_read
         if page:
             self.last_page = self.last_read
         return self.refreshed.wait(2) and (not page or self.planned.wait(2))
@@ -216,10 +234,9 @@ class Companion(ThreadingHTTPServer):
         if publication is None:
             return b"null"
         frame, pool, war = publication
-        here, assets = frame["sector"], frame.get("assets", {})
-        stakes = {item["id"]: intel.stake(item, here, assets, frame.get("playerOrganization")) for item in pool}
-        items = frontpage.select(pool, frame["time"], hours, view, channel, here,
-                                 {k: bonus for k, (_, bonus) in stakes.items()})
+        items, stakes = select_page(frame, pool, hours, view, channel)
+        if self.editor and (hours, view, channel) == (DEFAULT_HOURS, "front", ""):
+            items = self.editor.display(frame["run"], items)
         # Threads were built over the full archive. Links open the sector at
         # the selected range, so only offer destinations available there.
         cutoff = frame["time"] - hours * 3600
@@ -258,11 +275,13 @@ class Companion(ThreadingHTTPServer):
             extra.update(profile=faction, profileReports=strategy.stories(pool, faction, cutoff, frame["time"]))
         if trade:
             extra.update(risk=risks, riskReports=risk.stories(pool, cutoff, frame["time"]))
+            if figures:
+                extra["market"] = figures.get("market")
         if plans:
             extra.update(invasions=operations, invasionReports=invasions.reports(pool, cutoff, frame["time"]))
         if self.lan and (address := network_address()):
             extra["lan"] = f"http://{address}:{self.server_port}"
-        return json.dumps(dict(frame, **extra, war=ledger, news=items, newsroomVersion="1.15", hours=hours, view=view, channel=channel,
+        return json.dumps(dict(frame, **extra, war=ledger, news=items, newsroomVersion="1.16", hours=hours, view=view, channel=channel,
                                limit=frontpage.SIZE if view == "front" else ARTICLE_LIMIT)).encode()
 
     def accept(self, frame, now):
@@ -296,7 +315,7 @@ class Companion(ThreadingHTTPServer):
                 with self.timed("prune"):
                     self.desk.prune(now)
             with self.timed("record"):
-                frame = snapshot()
+                frame = snapshot() if self.live else None
                 if frame:
                     self.accept(frame, now)
             current = self.desk.frame
@@ -319,7 +338,9 @@ class Companion(ThreadingHTTPServer):
             measurements = current.get("collection") or {}
             ledger = (*version, current["time"] // 15, stale, self.desk.inventory_ready, self.desk.plans,
                       self.desk.assets, measurements.get("fleetTime"), measurements.get("forceTime"),
-                      measurements.get("localTime"), time.monotonic() - self.last_page <= IDLE)
+                      measurements.get("localTime"), measurements.get("resourceTime"), current.get("resourceFeed"),
+                      measurements.get("factoryTime"), (getattr(self.desk, "factories", None) or {}).get("time"),
+                      time.monotonic() - self.last_market <= IDLE, time.monotonic() - self.last_page <= IDLE)
             if ledger != self.ledger:
                 with self.timed("risk"):
                     risks = self.board.read(self.desk, HOURS, stale=stale)
@@ -330,16 +351,19 @@ class Companion(ThreadingHTTPServer):
                                 for hours in HOURS}
                 if ledger[-1]:
                     with self.timed("strategy"):
-                        for hours, figures in self.strategies.read(self.desk, HOURS, risks).items():
+                        for hours, figures in self.strategies.read(self.desk, HOURS, risks, market=ledger[-2]).items():
                             self.war[hours]["strategy"] = figures
                 else:
                     self.planned.clear()
                 self.ledger = ledger
             end = (current["time"] // 60 + 1) * 60 if current.get("watching") else self.desk.end
-            self.publication = (dict(current, run=self.desk.run, stale=stale, ai=bool(self.desk.model),
-                                     window=self.desk.window, nextEdition=end, owners=self.desk.owners,
-                                     plans=self.desk.plans, scores=nested(self.desk.scores), assets=self.desk.assets),
-                                self.pool, self.war)
+            frame = dict(current, run=self.desk.run, stale=stale, ai=bool(self.desk.model),
+                         window=self.desk.window, nextEdition=end, owners=self.desk.owners,
+                         plans=self.desk.plans, scores=nested(self.desk.scores), assets=self.desk.assets)
+            if self.editor:
+                frame.update(ai=True, editor=self.editor.label)
+                self.editor.update(frame, self.pool)
+            self.publication = (frame, self.pool, self.war)
             if self.ledger[-1]:
                 self.planned.set()
             self.refreshed.set()
@@ -369,17 +393,19 @@ class Handler(BaseHTTPRequestHandler):
         if not self.permitted():
             return self.send_error(403)
         if args := requested(self.path):
-            ready = self.server.wake(page=args[6:])
+            # Trade risk and My Empire share Economy's market panel.
+            market = (len(args) > 4 and args[4]) or (len(args) > 6 and "market" in strategy.PARTS[args[6]])
+            ready = self.server.wake(page=args[6:] or market, market=market)
             with self.server.timed("news response"):
                 body = self.server.response(*args) if ready else b"null"
             mime = "application/json"
         elif self.path == "/map/live":
-            body, mime = livemap.body(), "application/json"
+            body, mime = livemap.body() if self.server.live else b"null", "application/json"
         elif self.path in MAPS:
             ready = self.server.wake()
             with self.server.timed("map response"):
                 publication = self.server.publication if ready else None
-                live = livemap.snapshot()
+                live = livemap.snapshot() if self.server.live else None
                 news = None if self.server.loading else livemap.overlay(publication, live, MAPS[self.path])
                 body, mime = json.dumps(dict(live=live, news=news), ensure_ascii=False).encode(), "application/json"
         elif self.path in ("/icons.png", "/icons.json") and (sheet := icons.sheet()):
@@ -402,21 +428,25 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def main():
+def main(*, editor_factory=None, default_folder=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--window", type=int, default=300, help="Seconds of game time per news window")
     parser.add_argument("--loss-credits", type=int, default=incidents.LOSS_CREDITS,
                         help="Estimated ship losses in Cr needed for a sector loss report")
     parser.add_argument("--model", default=os.getenv("GALNET_OLLAMA_MODEL", ""), help="Optional local Ollama model")
-    parser.add_argument("--db", type=Path, default=data_folder() / "galnet.sqlite3")
+    parser.add_argument("--editor", choices=("off", *editor_cli.LABELS), help="Override editor.txt for this session")
+    parser.add_argument("--db", type=Path, default=(default_folder or data_folder()) / "galnet.sqlite3")
     parser.add_argument("--game-handle", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--instance-handle", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--port", type=int, default=os.getenv("GALNET_PORT", "8474"))
     parser.add_argument("--lan", action="store_true", help="Let phones and other computers on your network read GalNet News")
     parser.add_argument("--profile", type=Path, help="X4 profile folder when more than one profile exists")
     parser.add_argument("--no-history", action="store_true", help="Skip public news from X4 saves")
+    parser.add_argument("--no-live", action="store_true", help="Skip live game feeds and save imports for replay tests")
     parser.add_argument("--debug", action="store_true", help="Log how long each part of the companion takes")
     args = parser.parse_args()
+    if editor_factory and (args.model or args.editor):
+        parser.error("Choose either the front-page editor or a local model, not both.")
     if args.window < 1:
         parser.error("--window must be positive")
     if args.loss_credits < 1:
@@ -439,23 +469,41 @@ def main():
     elif args.debug:
         logging.basicConfig(level=level, format="%(asctime)s %(message)s")
     logging.debug("Debug logging on")
+    if not editor_factory:
+        provider = editor_cli.selected(args.db.parent, args.editor)
+        if args.editor == "off":
+            args.model = ""
+        if provider != "off":
+            if args.model:
+                logging.warning("Two editors configured. Using procedural news until only one is enabled.")
+                args.model = ""
+            elif cli := editor_cli.executable(provider):
+                def editor_factory(path):
+                    return front_editor.Editor(path, selector=select_page, label=editor_cli.LABELS[provider],
+                        identity=(provider, "low"), generate=lambda *a: editor_cli.generate(provider, cli, *a))
+            else:
+                logging.warning("%s executable not found. Using procedural news.", editor_cli.LABELS[provider])
     try:
         check_game(args.game_handle)
         with ExitStack() as stack:
             # Only the winning listener may open, prune or upgrade the database.
             server = stack.enter_context(Companion(None, ("0.0.0.0" if args.lan else "127.0.0.1", args.port), lan=args.lan))
             server.game_handle = args.game_handle
+            server.live = not args.no_live
             args.db.parent.mkdir(parents=True, exist_ok=True)
             server.desk = Newsroom(args.db, args.window, args.model, args.loss_credits)
             stack.callback(server.desk.db.close)
-            if not args.no_history:
+            if server.live and not args.no_history:
                 server.history = SaveHistory(args.profile)
                 stack.callback(server.history.close)
+            if editor_factory:
+                server.editor = stack.enter_context(editor_factory(args.db))
             if args.model:
                 stop = threading.Event()
                 stack.callback(stop.set)
                 threading.Thread(target=rewrite.worker, args=(args.db, args.model, stop), daemon=True).start()
-            message = f"GalNet News listening on http://localhost:{args.port}/ ({args.model or 'procedural'})"
+            editor = server.editor.label if server.editor else args.model or "procedural"
+            message = f"GalNet News listening on http://localhost:{args.port}/ ({editor})"
             if args.lan:
                 message += f", open to your network at http://{network_address()}:{args.port}/"
             logging.info("%s PID %s", message, os.getpid())

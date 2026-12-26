@@ -90,6 +90,9 @@ class LauncherTests(unittest.TestCase):
             try:
                 with urllib.request.urlopen(self.url + "/map", timeout=1) as response:
                     self.assertIn("<title>GalNet News · Galaxy map</title>".encode(), response.read())
+                with urllib.request.urlopen(self.url + "/industry.mjs", timeout=1) as response:
+                    self.assertEqual(response.headers.get_content_type(), "text/javascript")
+                    self.assertIn(b"export function industryPage", response.read())
                     return
             except OSError:
                 time.sleep(.1)

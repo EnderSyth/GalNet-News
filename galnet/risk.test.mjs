@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {empireFacts, empireReading, empireSummary, coverage, riskPanel, riskSummary, riskReading, riskStories, ratingNote, presence, times} from './risk.mjs'
+import {testPage, withDocument} from './testpage.mjs'
 
 const group = (owner, attacker, sector, count, extra = {}) =>
   ({owner, attacker, sector, count, credits: count * 100, unpriced: 0, laden: 0, cargo: 0, ...extra})
@@ -97,44 +98,44 @@ test('missing intelligence and hits remain distinct, coverage measures actual mi
   assert.equal(coverage({covered: 0}, '8'), 'Traffic sampled for 0 of 480 min')
 })
 
-test('My Empire updates the headline and local warnings when a sector is selected', t => {
-  const state = {...all, channel: 'argon', riskView: 'sector', riskSector: '', hours: '2', riskRank: 'risk'}
-  const nodes = {}
-  const el = (tag, cls, ...children) => ({children, dataset: {}, style: {setProperty() {}}, setAttribute() {},
-    append(...items) {this.children.push(...items)}, contains: () => false,
-    replaceChildren(...items) {this.children = items}})
-  const $ = id => nodes[id] ??= el()
-  const button = (cls, click, ...children) => ({...el('button', cls, ...children), click})
-  const text = node => node?.children ? node.children.map(text).join(' ') : (node ?? '')
-  const data = {risk: {...risk, personal}, time: 39363, riskReports: [home, 'Unrelated'].map((location, id) =>
+test('trade risk follows the open sector, and My Empire the sector with property', t => {
+  withDocument(t)
+  const state = {...all, channel: 'argon', layer: 'trade', riskView: 'sector', riskSector: '', hours: '2', riskRank: 'risk'}, page = testPage(state)
+  const data = {risk: {...risk, shortages: {Quiet: [['Ore', 5e6]]}, personal}, time: 39363, riskReports: [home, 'Unrelated'].map((location, id) =>
     ({id, location, title: location + ' warning', time: 39200, facts: {ships: 3}}))}
-  const render = () => panel.draw(data)
-  const panel = riskPanel({$, el, button, state, render, changed: () => true, about: (key, ...texts) => el('details', 'about', ...texts.filter(Boolean)),
-    storyRow: (item, {detail}) => el('button', 'row', item.title, detail)})
-  globalThis.document = {activeElement: null}
-  globalThis.matchMedia = () => ({matches: false})
-  t.after(() => {delete globalThis.document; delete globalThis.matchMedia})
-  render()
-  // A bare 82× says nothing. The unit stands beside it, and the scale behind the info button.
-  assert.match(text($('riskList')), /× {2}average risk/)
-  assert.match(text($('riskSummary')), /1× is the average risk/)
+  let elsewhere = ''
+  const panel = riskPanel({...page.tools, pickSector: name => { elsewhere = name }}), draw = () => panel.draw(data)
+  page.render = draw
+  draw()
+  assert.match(page.read('riskSummary'), /1 civilian ship lost.*1× is the average risk/)
+  assert.match(page.read('riskList'), /^Sector Risk per ship.*Quiet 12× 1 Xenon/)
+  assert.match(page.read('riskTop'), /Quiet 12× the average risk per ship, from 3 losses since 01:00/)
+  assert.match(page.read('riskRest'), /Who attacks.*Who loses ships Argon 1 Shortages within a jump Ore 5M/)
+  Object.assign(state, {channel: '', riskView: 'attacker'})
+  draw()
+  assert.match(page.read('riskList'), /Scale Plate Pact 5 Busy's End · 5/)
+  state.riskView = 'ware'
+  draw()
+  assert.match(page.read('riskList'), /Unidentified cargo 80 – 1.*Water 50 9 1.*Cargo is known for 1 of 10 ships/)
   state.layer = 'empire'
-  panel.draw(data)
-  assert.match(text($('riskSummary')), /1 loss.*4 ships.*may have changed/)
-  assert.match(text($('riskStories')), /Heretic's End warning/)
-  assert.doesNotMatch(text($('riskStories')), /Unrelated/)
+  draw()
+  assert.match(page.read('riskSummary'), /1 loss.*4 ships.*may have changed/)
+  // The most urgent sector is open.
+  assert.match(page.read('riskList'), /Needs a look Heretic's End You .*Quiet/)
+  assert.match(page.read('riskTop'), /You are here Heretic's End 2 ships · 1 station of yours/)
+  assert.match(page.read('riskRest'), /Distance and targets are unknown.*Counts differ.*Heretic's End warning/)
+  assert.doesNotMatch(page.read('riskRest'), /Unrelated/)
+  assert.equal(panel.focus(), home)
   assert.equal(panel.reading('Unrelated'), null)
+  panel.filter('Post')
+  assert.match(page.read('riskTop'), /Post 1 ship of yours/)
+  assert.match(page.read('riskRest'), /Your losses 1 loss/)
+  // A sector without property has nothing here, so it opens its reports.
+  panel.filter('Empty')
+  assert.equal(elsewhere, 'Empty')
   panel.filter(home)
-  assert.match(text($('riskSummary')), /No confirmed losses.*2 ships.*1 station/)
-  assert.match(text($('riskList')), /Counts differ/)
-  assert.match(text($('riskList')), /Distance and targets are unknown/)
-  panel.filter('Empty')
-  assert.match(text($('riskSummary')), /No property recorded/)
-  assert.equal($('riskHead').hidden, true)
-  panel.filter('Empty')
-  assert.match(text($('riskSummary')), /1 loss/)
   data.stale = true
-  render()
+  draw()
   assert.equal(panel.reading(home).tint, '#a5b0c5')
-  assert.doesNotMatch(text($('riskList')), /warships seen/)
+  assert.doesNotMatch(page.read('riskList') + page.read('riskRest'), /warships? seen|4 Kha'ak warships/)
 })

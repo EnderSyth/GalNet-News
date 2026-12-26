@@ -21,6 +21,7 @@
 #include <string_view>
 #include <vector>
 #include "collection.h"
+#include "resources.h"
 #include "map.h"
 #ifndef GALNET_TEST
 #include "companion.h"
@@ -33,6 +34,27 @@ using galnet::Performance;
 using galnet::debug;
 Performance timings;  // Only kept while the debug setting is on.
 galnet::Collection collection;
+galnet::ResourceSurvey resources;
+struct FactoryStats {
+    double started = -1, lastDuration = 0;
+    uint64_t complete = 0, rows = 0, lastRows = 0;
+
+    void observe(std::string_view message, double now) {
+        if (message == "factory|begin") {
+            started = now;
+            rows = 0;
+        } else if (message == "factory|end") {
+            if (started >= 0 && now >= started) {
+                ++complete;
+                lastDuration = now - started;
+                lastRows = rows;
+            }
+            started = -1;
+        } else if (started >= 0) {
+            ++rows;
+        }
+    }
+} factoryStats;
 using namespace std::chrono_literals;
 constexpr size_t capacity = 65536;
 #ifdef GALNET_TEST
@@ -64,7 +86,7 @@ bool watching = false;
 Json rows = Json::array();
 std::string standings;
 double rowsTime = 0, standingsTime = -1, stillTime = -1, sentTime = -1;
-Clock::time_point nextStandings;
+Clock::time_point nextStandings, settleUntil;
 
 // Current state, independent of the incident replay queue. A companion that
 // connects after the initial scan can still recover the entire map.
@@ -262,11 +284,26 @@ void queue(Json& event) {
 // MD supplies a compact record. Split only the first seven delimiters, so
 // user ship names can contain punctuation. Do not retain Lua string pointers.
 void recordObservation(std::string_view tail, Performance::Stage& stage) {
+    if (tail.starts_with("rates|")) {
+        stage = Performance::Resources;
+        if (resources.enabled && resources.available)
+            resources.receive(tail.substr(6), x4n::game()->GetCurrentGameTime(), collection, session);
+        return;
+    }
+    if (tail.starts_with("factory|")) {
+        stage = Performance::Factory;
+        const auto time = x4n::game()->GetCurrentGameTime();
+        if (debug) factoryStats.observe(tail, time);
+        collection.record(session, time, tail);
+        return;
+    }
     if (tail.starts_with("fleet|") || tail.starts_with("census|") || tail.starts_with("sector|") ||
         tail.starts_with("priority|")) {
         stage = Performance::Census;
     } else if (tail.starts_with("launch|")) {
         stage = Performance::Launch;
+    } else if (tail.starts_with("sale|")) {
+        stage = Performance::Sales;
     } else if (tail.starts_with("forces|") || tail.starts_with("attack|") || tail.starts_with("defend|")) {
         stage = Performance::Outlook;
     }
@@ -413,6 +450,7 @@ void closeChannel() {
 void start() {
     closeChannel();
     timings = {};
+    factoryStats = {};
     session = std::to_string(GetCurrentProcessId()) + "-" + std::to_string(GetTickCount64());
     // Each feed has its own channel and keeps working if the other cannot open.
     galnet::map::start(session);
@@ -424,6 +462,7 @@ void start() {
         return;
     }
     if (!collection.open()) x4n::log::error("GalNet collection channel unavailable");
+    resources.reset(resources.enabled, x4n::game());
     recent.clear();
     sectorOwners.clear();
     nextSector.clear();
@@ -441,7 +480,9 @@ void start() {
     standings.clear();
     standingsTime = stillTime = sentTime = -1;
     nextStandings = {};
-    nextPoll = Clock::now() + 2s;
+    const auto now = Clock::now();
+    settleUntil = now + 60s;
+    nextPoll = now + 2s;
     active = true;
     x4n::log::info("GalNet publisher started for session {}", session);
 }
@@ -471,7 +512,8 @@ void publish(Json& data) {
     data["watching"] = watching;
     data["controlEvents"] = true;
     data["stockReadings"] = true;
-    data["bridgeVersion"] = "1.15";
+    data["bridgeVersion"] = "1.16";
+    data["resourceFeed"] = resources.state();
     constexpr size_t limit = capacity - 8;
     auto bytes = serialize(data);
     bytes.reserve(capacity);
@@ -535,12 +577,23 @@ Json factionRow(X4GameFunctions* g, const std::string& id) {
 Performance::Stage poll(Clock::time_point now) {
     if (now < nextPoll) return Performance::Idle;
     auto* g = x4n::game();
-    if (factions.empty()) discover(g);
+    if (factions.empty()) {
+        discover(g);
+        nextStandings = {};  // Discovery can succeed on a later poll at the same game time.
+    }
     const double time = g->GetCurrentGameTime();
-    // X4 can still be counting sectors while the game clock stands still after a load.
-    // Reuse only rows that were read after it started to move.
-    if (stillTime < 0 || time == sentTime) stillTime = time;
-    if (now >= nextStandings || standingsTime <= stillTime) {
+    // X4 can still be counting sectors at a frozen clock after a load.
+    // Allow the usual ten-second checks for the first minute. After that,
+    // keep publishing heartbeats with the last complete set while paused.
+    if (stillTime < 0 || time <= sentTime) stillTime = time;
+    const bool resumed = time > stillTime && standingsTime <= stillTime;
+    const bool forced = nextStandings == Clock::time_point{};  // load or sector transfer
+    const bool due = time < sentTime || (now >= nextStandings && (time != sentTime || now < settleUntil));
+    // A transfer or load can start a batch while frozen. Don't combine its
+    // provisional counts with rows from the running simulation.
+    if (!rows.empty() && ((rowsTime <= stillTime && time > stillTime) || time < rowsTime))
+        rows.clear();
+    if (forced || resumed || due || !rows.empty()) {
         // At most one diplomacy row per UI frame. Never enumerate galaxy ships.
         if (rows.size() < factions.size()) {
             if (rows.empty()) rowsTime = time;
@@ -577,24 +630,47 @@ Performance::Stage poll(Clock::time_point now) {
     return Performance::Snapshot;
 }
 
+void sampleResources(Clock::time_point now) {
+    if (sentTime < 0 || resources.started < 0 || now < resources.due) return;
+    const auto begin = debug ? Clock::now() : now;
+    resources.tick(begin, x4n::game(), collection, session);
+    if (debug) timings.observe(Performance::Resources, Clock::now() - begin);
+}
+
 void tick() {
     if (!debug) {
         galnet::map::tick();
-        if (active) poll(Clock::now());
+        if (active) {
+            const auto now = Clock::now();
+            sampleResources(now);
+            poll(now);
+        }
         return;
     }
     const auto mapBegin = Clock::now();
     galnet::map::tick();
-    const auto begin = Clock::now();
+    const auto mapEnd = Clock::now();
     if (!active) return;
-    timings.observe(Performance::Map, begin - mapBegin);
+    timings.observe(Performance::Map, mapEnd - mapBegin);
+    sampleResources(mapEnd);
+    const auto begin = Clock::now();
     const auto stage = poll(begin);
     const auto end = Clock::now();
     timings.finish(end, stage, end - begin);
     if (end >= nextReport) {
         nextReport = end + 60s;
         // Debug level only. X4Native flushes the disk after every line from info up, which can cost several frames.
-        x4n::log::debug("Bridge {}", timings.report(end).dump());
+        auto report = timings.report(end);
+        report["resourceSurvey"] = {{"state", resources.state()}, {"complete", resources.completed},
+            {"aborted", resources.aborted}, {"sampled", resources.sampled}, {"skipped", resources.skipped},
+            {"lastFailure", resources.lastFailure}, {"lastSites", resources.lastSites},
+            {"gameSeconds", resources.lastDuration}, {"received", resources.received},
+            {"counted", resources.counted}, {"pending", resources.pending.size()},
+            {"invalidSite", resources.invalid}, {"codeMismatch", resources.changed},
+            {"ownerChanged", resources.transfers}, {"badRates", resources.badRates}};
+        report["factorySurvey"] = {{"complete", factoryStats.complete}, {"lastRows", factoryStats.lastRows},
+            {"gameSeconds", factoryStats.lastDuration}};
+        x4n::log::debug("Bridge {}", report.dump());
         x4n::log::debug("Map {}", galnet::map::report().dump());
     }
 }
@@ -604,6 +680,7 @@ void setDebug(bool on) {
     if (on == debug) return;
     debug = on;
     timings = {};
+    factoryStats = {};
     galnet::map::resetTimings();
     nextReport = Clock::now() + 60s;
     x4n::log::info("GalNet debug logging {}", on ? "on" : "off");
@@ -629,7 +706,13 @@ X4N_EXTENSION {
     if (mapObservation <= 0) x4n::log::error("GalNet map script events unavailable");
     settings = x4n::on_setting_changed([](const X4NativeSettingChanged& info) {
         if (info.key && std::string_view(info.key) == "debug") setDebug(info.b != 0);
+        if (info.key && std::string_view(info.key) == "resources" && resources.enabled != (info.b != 0)) {
+            resources.enabled = info.b != 0;
+            resources.cancel();
+            if (active && sentTime >= 0) collection.record(session, sentTime, "resource|gap");
+        }
     });
+    resources.enabled = x4n::settings::get_bool("resources", true);
     setDebug(x4n::settings::get_bool("debug"));
 #ifndef GALNET_TEST
     // Once per extension load, never on a frame or a save transition.

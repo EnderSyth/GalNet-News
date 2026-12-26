@@ -4,10 +4,10 @@ Everything here comes from records that already follow loaded saves, so it needs
 from collections import defaultdict
 
 if __package__:
-    from . import collection, economy, gamedata, invasions, war
+    from . import collection, economy, gamedata, industry, invasions, war
     from .combat import UNKNOWN
 else:
-    import collection, economy, gamedata, invasions, war
+    import collection, economy, gamedata, industry, invasions, war
     from combat import UNKNOWN
 
 HOUR = 3600
@@ -23,8 +23,45 @@ SILENCE = 600
 MIN_NEED = 100_000
 # Which parts each page needs besides the figures by faction.
 PARTS = {"strength": ("fleet", "fleetTrend"), "wars": ("wars",), "territory": ("changes",),
-         "economies": ("gaps", "gapsByOwner", "shortTrend"), "supply": ("gaps", "needs"),
+         "economies": ("gaps", "gapsByOwner", "resources", "factories", "market"),
+         "supply": ("needs", "shortTrend", "resources", "factories", "market"), "balance": ("market",),
          "profile": ("wars", "changes", "fleetTrend", "shortTrend"), "factions": ()}
+
+
+def sales(db, sources, ranges):
+    """Value delivered goods at the same average prices on both sides of each trade."""
+    prices = gamedata.DATA.get("averagePrices", {})
+    pairs = defaultdict(lambda: [0, 0, 0])
+    windows = {}
+    end = until = sources[0][1]
+    first, gap = None, False
+    # Extend each window backwards so a delivery is read only once across
+    # all four ranges. Each parent run stops at its own save boundary.
+    for hours in sorted(ranges):
+        start = end - hours * HOUR
+        for run, cutoff in sources:
+            stop = min(cutoff, until)
+            if stop <= start:
+                continue
+            gap |= db.execute("SELECT 1 FROM trade_gap WHERE run=? AND time>? AND time<=? LIMIT 1",
+                              (run, start, stop)).fetchone() is not None
+            # Original payments remain intact. Even orders with no reported
+            # payment can be valued from the units and ware already recorded.
+            for seller, buyer, ware, n, units, earliest in db.execute("""
+                    SELECT seller, buyer, ware, count(*), sum(units), min(time) FROM trade_sale
+                    WHERE run=? AND time>? AND time<=? GROUP BY seller,buyer,ware""", (run, start, stop)):
+                row = pairs[seller, buyer]
+                price = prices.get(ware)
+                if price:
+                    row[0] += n
+                    row[1] += units * price
+                else:
+                    row[2] += n
+                first = earliest if first is None else min(earliest, first)
+        windows[hours] = dict(first=first, through=end, gap=gap,
+                              pairs=[[seller, buyer, *values] for (seller, buyer), values in sorted(pairs.items())])
+        until = start
+    return windows
 
 
 def _docked(places):
@@ -194,6 +231,9 @@ class Board:
 
     def __init__(self):
         self.key, self.fleet, self.past, self.last, self.counts = None, None, {}, None, {}
+        self.industry = industry.Industry()
+        self.sales_key, self.sales = None, {}
+        self.factory_key = self.factory_reading = None
 
     def _census(self, db, run, end, ranges, stamp, parents):
         # A save match can arrive after the first poll, before any new census.
@@ -244,10 +284,16 @@ class Board:
             points.append((end, {**dict.fromkeys(known, 0), **open_now}))
         return points
 
-    def read(self, desk, ranges, risks):
+    def read(self, desk, ranges, risks, market=True):
         db, run, frame = desk.db, desk.run, desk.frame
         end, start = frame["time"], frame["time"] - max(ranges) * HOUR
         sources = list(collection.sources(db, run, end))
+        # Trade windows refresh once per game minute. A load can restore the
+        # parent cutoffs after the first read, even in the same minute.
+        key = run, tuple(sources[1:]), tuple(ranges), int(end // 60)
+        if market and key != self.sales_key:
+            self.sales = sales(db, sources, ranges)
+            self.sales_key = key
         self._census(db, run, end, ranges, (frame.get("collection") or {}).get("fleetTime"), sources[1:])
         launches = [dict(time=s["time"], owner=s["owner"], yard=s["yard"], credits=s["credits"], duty=gamedata.duty(s["model"]))
                     for s in collection.history(db, run, "ship_launch", start, end)]
@@ -260,8 +306,24 @@ class Board:
         logged = db.execute("SELECT min(time) FROM war_log WHERE run=? AND time<=?", (run, end)).fetchone()[0]
         changes = _changes(db, run, start, end)
         shortages, places = economy.shortages(db, run, end), defaultdict(dict)
+        resources = self.industry.read(desk, ranges, shortages, sources)
+        factories = getattr(desk, "factories", None)
+        key = run, (frame.get("collection") or {}).get("factoryTime")
+        if key != self.factory_key:
+            self.factory_key, self.factory_reading = key, None
+            if key[1] is not None:
+                reading = next(collection.history(db, run, "factories", key[1], end), None)
+                if reading:
+                    self.factory_reading = dict(time=reading["finished"], run=run,
+                                                owners=reading["data"], source="survey")
+        if self.factory_reading:
+            factories = self.factory_reading
         short = defaultdict(lambda: dict(stations=set(), wares=defaultdict(int)))
+        demand = defaultdict(lambda: [0, 0])
         for e in shortages:
+            amount = demand[e["owner"], e["other"], e["name"]]
+            amount[0] += 1
+            amount[1] += e["credits"]
             owner = short[e["owner"]]
             owner["stations"].add(e["code"])
             owner["wares"][e["name"]] += e["credits"]
@@ -273,6 +335,7 @@ class Board:
         by_owner = {channel: {sector: [credits, len(codes)] for sector, (credits, codes) in sectors.items()}
                     for channel, sectors in places.items()}
         gaps = by_owner.pop("", {})
+        stock = [[*key, *values] for key, values in demand.items()]
         fleets = self.fleet_trend(db, run, start, end)
         shorts = self.short_trend(desk, start, end, {owner: sum(row["wares"].values()) for owner, row in short.items()})
         supplied = {s["owner"] for s in launches}
@@ -312,7 +375,9 @@ class Board:
                           risk=danger["sectors"].get(e["sector"], {}).get("rating"), lost=dead[e["sector"]])
                      for e in shortages if e["credits"] >= MIN_NEED]
             personal = risks[hours].get("personal") or {}
-            result.update(powers=dict(powers), needs=needs, gaps=gaps, gapsByOwner=by_owner, rated=danger["ready"],
+            market_data = dict(stock=stock, sales=self.sales[hours]) if market else None
+            result.update(powers=dict(powers), needs=needs, gaps=gaps, gapsByOwner=by_owner, rated=danger["ready"], market=market_data,
+                          resources=resources[hours], factories=factories if factories and factories["run"] == run else None,
                           foes=personal.get("foes") or {}, standings=personal.get("stamp"),
                           fleet=fleet and {k: fleet[k] for k in ("started", "finished", "sectors", "docked")},
                           surveyed=fleet and fleet["finished"], lastSurvey=self.last, compared=past and past["finished"],

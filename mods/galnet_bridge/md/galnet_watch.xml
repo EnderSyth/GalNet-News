@@ -21,6 +21,16 @@
         <do_if value="Watch.$TradeSectors?">
           <remove_value name="Watch.$TradeSectors"/>
         </do_if>
+        <!-- A load interrupts the factory survey. The next full sweep starts a new one. -->
+        <do_if value="Watch.$FactorySweep?">
+          <remove_value name="Watch.$FactorySweep"/>
+        </do_if>
+        <do_if value="Watch.$RateSites?">
+          <remove_value name="Watch.$RateSites"/>
+        </do_if>
+        <do_if value="Watch.$Lines?">
+          <remove_value name="Watch.$Lines"/>
+        </do_if>
       </actions>
     </cue>
 
@@ -48,14 +58,48 @@
           </actions>
         </cue>
 
+        <!-- A galaxy listener can repeat the same completion. One persistent
+             listener per sector, separate from the retired diagnostic probe. -->
+        <cue name="FollowMarket" instantiate="true" namespace="this">
+          <conditions>
+            <event_cue_signalled/>
+          </conditions>
+          <actions>
+            <set_value name="$MarketSector" exact="event.param"/>
+          </actions>
+          <cues>
+            <cue name="MarketDelivery" instantiate="true">
+              <conditions>
+                <event_trade_completed space="$MarketSector"/>
+                <check_value value="event.param.isorder and not event.param.iswareexchange and event.param.transferredamount gt 0"/>
+                <check_value value="event.param.buyer.exists and event.param.seller.exists and event.param.buyer.owner != event.param.seller.owner"/>
+                <check_value value="event.param.ware and event.param.buyer.owner and event.param.seller.owner"/>
+              </conditions>
+              <actions>
+                <!-- Free or unpriced deliveries count separately. Use the actual
+                     transferred amount, since the order's remaining amount is zero. -->
+                <set_value name="$Payment" exact="if event.param.buyfree or event.param.sellfree or not @event.param.unitprice then 0 else (event.param.transferredamount * event.param.unitprice) / 1Cr"/>
+                <raise_lua_event name="'galnet.observation'" param="'sale|%s|%s|%s|%s|%s'.[event.param.seller.owner.id, event.param.buyer.owner.id, $Payment, event.param.transferredamount, event.param.ware.id]"/>
+              </actions>
+            </cue>
+          </cues>
+        </cue>
+
         <!-- Retain watches as objects move. Re-arm only one hit per target per sector visit. -->
         <cue name="Survey" instantiate="true" checkinterval="100ms">
           <actions>
             <!-- Independent of station work. Only the transfer cue reports a change. -->
             <do_if value="$OwnerSurvey?">
+              <do_if value="not $MarketSectors?">
+                <set_value name="$MarketSectors" exact="table[]"/>
+              </do_if>
               <do_all exact="[16, $OwnerSurvey.count].min">
                 <set_value name="$SurveySector" exact="$OwnerSurvey.{$OwnerSurvey.count}"/>
                 <remove_value name="$OwnerSurvey.{$OwnerSurvey.count}"/>
+                <do_if value="not $MarketSectors.{$SurveySector}?">
+                  <signal_cue_instantly cue="FollowMarket" param="$SurveySector"/>
+                  <set_value name="$MarketSectors.{$SurveySector}" exact="true"/>
+                </do_if>
                 <raise_lua_event name="'galnet.observation'" param="'owner|%s|%s'.[if $SurveySector.trueowner then $SurveySector.trueowner.id else 'ownerless', $SurveySector.knownname]"/>
               </do_all>
               <do_if value="not $OwnerSurvey.count">
@@ -72,7 +116,7 @@
               <set_value name="$FleetKeys" exact="[]"/>
               <set_value name="$FleetCounts" exact="[]"/>
             </do_if>
-            <do_elseif value="not $Stations.count and not $FleetShips?">
+            <do_elseif value="not $Stations.count and not $FleetShips? and not $Lines?">
               <do_if value="$JustPrioritised?">
                 <remove_value name="$JustPrioritised"/>
               </do_if>
@@ -94,6 +138,18 @@
                 <find_sector name="$Sectors" multiple="true"/>
                 <raise_lua_event name="'galnet.observation'" param="'census|%s|docked'.[$Sectors.count]"/>
                 <raise_lua_event name="'galnet.observation'" param="'sweep'"/>
+                <!-- Every station of the last sweep has been read by now. -->
+                <do_if value="$FactorySweep?">
+                  <raise_lua_event name="'galnet.observation'" param="'factory|end'"/>
+                </do_if>
+                <set_value name="$FactorySweep" exact="true"/>
+                <raise_lua_event name="'galnet.observation'" param="'factory|begin'"/>
+                <!-- Only a complete station walk can be used for resource comparisons. -->
+                <do_if value="$RateSites?">
+                  <raise_lua_event name="'galnet.observation'" param="'rates|end|%s'.[$RateSites]"/>
+                </do_if>
+                <set_value name="$RateSites" exact="0"/>
+                <raise_lua_event name="'galnet.observation'" param="'rates|begin'"/>
               </do_if>
               <do_if value="$Sectors.count">
                 <set_value name="$Sector" exact="$Sectors.{$Sectors.count}"/>
@@ -121,7 +177,7 @@
                 <remove_value name="$Ships"/>
               </do_if>
             </do_elseif>
-            <do_elseif value="$Stations.count">
+            <do_elseif value="$Stations.count and not $Lines?">
               <!-- Older saves can resume mid-survey with Watch already complete. -->
               <do_if value="not $ByStation?">
                 <set_value name="$ByStation" exact="table[]"/>
@@ -142,9 +198,25 @@
                       <raise_lua_event name="'galnet.observation'" param="'built|%s|%s|%s|%s|%s|%s|%s'.[$Station.idcode, 'station,%s'.[$Control], $Station.owner.id, $Station.owner.id, if $Value then $Value / 1Cr else 0, $Station.sector.knownname, $Station.knownname]"/>
                     </do_if>
                   </do_if>
-                  <generate_shortage_reports object="$Station" type="class.production" insufficient="$Inputs" shortage="$Low" shortagethreshold="0.1"/>
+                  <generate_shortage_reports object="$Station" type="class.production" insufficient="$Inputs" shortage="$Low" overflow="$Surplus" shortagethreshold="0.1"/>
                   <generate_shortage_reports object="$Station" type="class.buildmodule" insufficient="$Build"/>
                   <generate_shortage_reports object="$Station" type="class.habitation" insufficient="$Workforce"/>
+                  <!-- Queue the factory lines with the inputs that hold up production at this station. -->
+                  <do_if value="$FactorySweep? and $Station.owner != faction.ownerless">
+                    <!-- As in Drain_Stations, %s on a component gives its hexadecimal runtime ID. -->
+                    <do_if value="$RateSites?">
+                      <raise_lua_event name="'galnet.observation'" param="'rates|site|%s|%s|%s'.[$Station, $Station.idcode, $Station.owner.id]"/>
+                      <set_value name="$RateSites" operation="add"/>
+                    </do_if>
+                    <set_value name="$Modules" exact="$Station.productions"/>
+                    <do_if value="$Modules.count">
+                      <do_if value="not $Lines?">
+                        <set_value name="$Lines" exact="[]"/>
+                      </do_if>
+                      <append_to_list name="$Lines" exact="table[$Code = $Station.idcode, $Owner = $Station.owner.id, $Missing = $Inputs.keys.list, $Full = $Surplus.keys.list, $Modules = $Modules, $Keys = [], $Heads = [], $Wants = [], $Counts = []]"/>
+                    </do_if>
+                    <remove_value name="$Modules"/>
+                  </do_if>
                   <set_value name="$Reported" exact="table[]"/>
                   <set_value name="$Checks" exact="table[]"/>
                   <do_for_each name="$Report" in="[$Inputs, $Low, $Build, $Workforce]">
@@ -172,6 +244,62 @@
                 </do_if>
               </do_all>
             </do_elseif>
+            <!-- Read a bounded number of factory modules per run. Only huge complexes need more than one. -->
+            <do_if value="$Lines?">
+              <set_value name="$Left" exact="24"/>
+              <do_while value="$Lines.count and $Left gt 0">
+                <set_value name="$Line" exact="$Lines.{$Lines.count}"/>
+                <do_all exact="[$Left, $Line.$Modules.count].min">
+                  <set_value name="$Module" exact="$Line.$Modules.{$Line.$Modules.count}"/>
+                  <remove_value name="$Line.$Modules.{$Line.$Modules.count}"/>
+                  <set_value name="$Left" operation="subtract"/>
+                  <!-- Skip wrecks, unfinished modules and the research lab, which makes no ware. -->
+                  <do_if value="@$Module.isoperational and $Module.products.count">
+                    <!-- Test the pause first. A paused module can still report its earlier state. -->
+                    <set_value name="$State" exact="if $Module.ispausedmanually then 'paused' else if $Module.ispaused then 'other' else if $Module.iswaitingforresources then 'wait' else if $Module.iswaitingforstorage then 'full' else if $Module.isproducing then 'run' else 'other'"/>
+                    <!-- A line stopped by full storage only keeps "choosing item", which has no flag. The overflow report names its product. -->
+                    <do_if value="$State == 'other' and not $Module.ispaused">
+                      <do_for_each name="$Product" in="$Module.products.list">
+                        <do_if value="$Line.$Full.indexof.{$Product}">
+                          <set_value name="$State" exact="'full'"/>
+                        </do_if>
+                      </do_for_each>
+                    </do_if>
+                    <set_value name="$Want" exact="''"/>
+                    <do_if value="$State == 'wait'">
+                      <do_for_each name="$Input" in="$Line.$Missing">
+                        <do_if value="$Module.resources.{$Input}.exists">
+                          <set_value name="$Want" exact="if $Want == '' then $Input.id else $Want + ',' + $Input.id"/>
+                        </do_if>
+                      </do_for_each>
+                    </do_if>
+                    <!-- The two standard scrap recyclers alternate products on one line.
+                         Compare IDs so the Terran DLC remains optional. -->
+                    <set_value name="$Head" exact="'%s|%s'.[if $Module.products.count == 1 then $Module.products.list.{1}.id else if $Module.macro.id == 'prod_gen_scrap_recycler_macro' then 'scraprecycler' else if $Module.macro.id == 'prod_ter_scrap_recycler_macro' then 'terranscraprecycler' else 'multi', $State]"/>
+                    <set_value name="$Key" exact="'%s|%s'.[$Head, $Want]"/>
+                    <set_value name="$Index" exact="$Line.$Keys.indexof.{$Key}"/>
+                    <do_if value="$Index">
+                      <set_value name="$Line.$Counts.{$Index}" operation="add"/>
+                    </do_if>
+                    <do_else>
+                      <append_to_list name="$Line.$Keys" exact="$Key"/>
+                      <append_to_list name="$Line.$Heads" exact="$Head"/>
+                      <append_to_list name="$Line.$Wants" exact="$Want"/>
+                      <append_to_list name="$Line.$Counts" exact="1"/>
+                    </do_else>
+                  </do_if>
+                </do_all>
+                <do_if value="not $Line.$Modules.count">
+                  <do_for_each name="$Head" counter="$Index" in="$Line.$Heads">
+                    <raise_lua_event name="'galnet.observation'" param="'factory|%s|%s|%s|%s|%s'.[$Line.$Code, $Line.$Owner, $Head, $Line.$Counts.{$Index}, $Line.$Wants.{$Index}]"/>
+                  </do_for_each>
+                  <remove_value name="$Lines.{$Lines.count}"/>
+                </do_if>
+              </do_while>
+              <do_if value="not $Lines.count">
+                <remove_value name="$Lines"/>
+              </do_if>
+            </do_if>
             <!-- Bound the classification work, including in busy shipyards. -->
             <do_if value="$FleetShips? and not $FleetKeys?">
               <!-- Discard a partial survey from the original 1.11 build. -->

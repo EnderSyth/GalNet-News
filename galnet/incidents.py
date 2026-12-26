@@ -5,12 +5,11 @@ import re
 from collections import defaultdict
 
 if __package__:
-    from . import activity, combat, economy, frontpage, gamedata, risk, war
+    from . import activity, collection, combat, economy, frontpage, gamedata, risk, war
 else:
-    import activity, combat, economy, frontpage, gamedata, risk, war
+    import activity, collection, combat, economy, frontpage, gamedata, risk, war
 
 LOSS_CREDITS = 5_000_000
-LOSS_SECONDS = 300
 SHORTAGE_SECONDS = 300
 SHORTAGE_COOLDOWN = 1800
 STOCK_FIELDS = ("target", "current", "incoming", "unitPrice")
@@ -94,17 +93,13 @@ def consume(frame, previous):
 def record(db, run, event, now):
     kind, code, stamp = event["kind"], event["code"], event["time"]
     if kind == "loss":
-        # One hull, one loss. Capture value before destruction when a hit was observed.
+        # One hull, one loss.
         if db.execute("SELECT 1 FROM events WHERE run=? AND kind='loss' AND subject=?",
                       (run, code)).fetchone():
             return False
-        prior = db.execute("""SELECT after_value FROM events WHERE run=? AND kind='hit' AND subject=?
-                              AND game_time BETWEEN ? AND ? AND json_extract(after_value,'$.credits')>0
-                              AND json_extract(after_value,'$.asset')=? AND json_extract(after_value,'$.owner')=?
-                              ORDER BY game_time DESC, id DESC LIMIT 1""",
-                           (run, code, stamp - LOSS_SECONDS, stamp, event["asset"], event["owner"])).fetchone()
-        if prior:
-            event = dict(event, credits=json.loads(prior[0])["credits"], valuation="before loss")
+        value = war.intact_value(db, collection.sources(db, run, stamp), event)
+        if value > event["credits"]:
+            event = dict(event, credits=value, valuation="before loss")
         # The hit record names the ship's job, and its crew and cargo while it was still intact.
         seen = db.execute("""SELECT after_value FROM events WHERE run=? AND kind='hit' AND subject=?
                              AND json_extract(after_value,'$.owner')=? ORDER BY game_time DESC, id DESC LIMIT 1""",

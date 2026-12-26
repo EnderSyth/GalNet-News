@@ -18,6 +18,7 @@ RAIDERS = {"xenon", "khaak", "scaleplate", "fallensplit", "buccaneers", "yaki"}
 NOBODY = ("unknown", "ownerless")
 WAR_WINDOW, WAR_CREDITS = 2 * HOUR, 40_000_000
 TRADE_LOSSES = 3
+ATTACK_GAP = 300  # Hits further apart than this belong to separate attacks.
 FIELDS = "time, code, owner, other, sector, asset, size, civil, credits, label, cargo, model, duty"
 INSERT_LOSS = f"INSERT OR IGNORE INTO war_log(run, {FIELDS}) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
 MILITARY = {"battleship", "carrier", "destroyer", "resupplier", "fighter", "heavyfighter", "scout",
@@ -96,6 +97,36 @@ def recover_owners(db, run):
                        (run, code))
 
 
+def intact_value(db, sources, e):
+    """A station loses value with every module destroyed, and a ship with every turret and engine.
+    Use the highest reading from the attack that ended in this loss."""
+    best, last = e["credits"], e["time"]
+    for source, cutoff in sources:
+        if last - cutoff > ATTACK_GAP:
+            break
+        for stamp, credits in db.execute("""SELECT game_time, json_extract(after_value,'$.credits') FROM events
+                WHERE run=? AND kind='hit' AND subject=? AND game_time<=? AND json_extract(after_value,'$.owner')=?
+                AND json_extract(after_value,'$.asset')=? ORDER BY game_time DESC, id DESC""",
+                (source, e["code"], cutoff, e["owner"], e["asset"])):
+            if last - stamp > ATTACK_GAP:
+                return best
+            best, last = max(best, credits), stamp
+    return best
+
+
+def recover_values(db, run):
+    """Before 1.16 a loss kept the last reading before it, when most of a station could already be gone."""
+    runs = [(source, cutoff, {code for code, in db.execute(
+        "SELECT DISTINCT subject FROM events WHERE run=? AND kind='hit'", (source,))})
+        for source, cutoff in collection.sources(db, run, float("inf"))]
+    for code, owner, asset, time, credits in db.execute(
+            "SELECT code, owner, asset, time, credits FROM war_log WHERE run=?", (run,)).fetchall():
+        value = intact_value(db, [(source, min(time, cutoff)) for source, cutoff, hit in runs if code in hit],
+                             dict(code=code, owner=owner, asset=asset, time=time, credits=credits))
+        if value > credits:
+            db.execute("UPDATE war_log SET credits=? WHERE run=? AND code=? AND owner=?", (value, run, code, owner))
+
+
 def log(db, run, e):
     db.execute(INSERT_LOSS, (
         run, e["time"], e["code"], e["owner"], e["other"], e["sector"], e["asset"], gamedata.hull(e)[0],
@@ -162,6 +193,7 @@ def restore(db, run, fingerprint, stamp):
     else:
         seed(db, run)
     recover_owners(db, run)
+    recover_values(db, run)
 
 
 def _side():

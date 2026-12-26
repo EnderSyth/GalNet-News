@@ -1,112 +1,219 @@
-/* The three sections, the pages in each and the faction profiles. Rows look the same as in Trade risk. */
-#sections{flex:none;height:var(--tabs);display:flex;align-items:center;gap:1rem;padding:0 var(--pad);border-bottom:1px solid var(--line)}
-#chapters{display:flex;gap:1.3rem;height:100%;min-width:0}
-#chapters button{height:calc(100% + 1px);border-block:3px solid transparent;font:600 1.15rem var(--display);font-stretch:87.5%;color:var(--muted)}
-#chapters button:hover{color:#fff}
-#chapters button[aria-pressed=true]{color:#fff;border-bottom-color:var(--mission)}
-#sections select{flex:none;min-height:0;height:100%}
-.news:has(#lead[hidden]) #tools{border-top:0}
-#tools #layers{flex-wrap:wrap;gap:0 1rem;min-width:0}
-#returnLosses,#stepBack{min-height:2.4rem;font-size:.95rem;white-space:nowrap}
-.parties{display:flex;flex-wrap:wrap;gap:.1rem 1rem;font-size:.95rem;color:var(--text)}
-.parties button{display:flex;align-items:center;gap:.4rem;min-height:1.7rem}
-.parties button:hover{color:#fff;text-decoration:underline;text-underline-offset:.25em}
-.parties svg{width:.68rem}
-.relationLine{display:flex;align-items:baseline;gap:1rem}
-.relationLine .link{font-size:.95rem}
+/* Every page has the same parts: a summary, a table, and the details of the open row beside it. */
 
-#page{position:absolute;inset:0;overflow-y:auto;display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
-#pageSummary{padding:1rem var(--pad) .7rem;background:linear-gradient(115deg,#121e2d,transparent 90%)}
-#pageSummary h3{font-size:clamp(1.55rem,2.2vw,2.15rem);line-height:1.25;margin:.15rem 0}
-#pageSummary>p{color:var(--text);font-size:.94rem;line-height:1.4}
-#pageSummary>p+p{margin-top:.2rem;color:var(--muted)}
-#pageSummary .profileName{display:flex;align-items:center;gap:.6rem}
-.profileName svg{width:1.3rem}
-#pageViews{display:flex;flex-wrap:wrap;gap:0 .85rem}
-#pageViews button{min-height:2.8rem;border-block:2px solid transparent;color:var(--muted)}
-#pageViews button:hover{color:#fff}
-#pageViews button[aria-pressed=true]{border-bottom-color:var(--ink);color:var(--ink)}
-#pageRank{margin-left:-.25rem;padding:0;font-size:.95rem}
-/* One field for the wares in Opportunities and the names in the directory. */
-#pageControls,#tradeFilters,#pageSummary{flex:none}
-#pageSearch{flex:1 1 7rem;min-width:0;height:2rem;margin-block:.4rem;padding:0 .6rem;font:inherit;font-size:.95rem;color:var(--ink);background:#101924;border:1px solid #2b3a4e;border-radius:0}
-#pageSearch::placeholder{color:var(--muted);opacity:1}
-#pageSearch:focus-visible{outline:2px solid #fff;outline-offset:-1px}
-#pageMenus{min-height:2.8rem;font-size:.95rem;white-space:nowrap}
-#pageMenus[aria-expanded=true]{color:#fff}
-#tradeFilters{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.4rem .6rem;padding:.55rem var(--pad);border-bottom:1px solid var(--line)}
-#tradeFilters select{min-width:0;width:100%;min-height:2rem;height:2rem;margin:0;padding:0 .35rem;font-size:.92rem;background:#101924;border:1px solid #2b3a4e}
-.riskName .code{font-size:.8rem;font-weight:400;color:var(--muted)}
-#pageList{flex:1;min-height:9rem;padding-block:.3rem 1rem;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#33445a transparent}
-#pageList .lossEmpty{padding-inline:var(--pad)}
-#pageList .row .title{font-size:1.05rem}
-#pageList .riskGroup:not(:first-child){margin-top:.5rem;border-top:1px solid var(--line)}
-#pageList .riskDetail{padding-block:.25rem .6rem;margin:0}
-.swap{display:flex;flex-wrap:wrap;align-items:center;gap:.1rem .35rem;color:var(--text)}
-.swap svg{width:.62rem}
-/* Too little data for a rating. Explained once, above the list. */
-.unrated{display:inline-block;width:1.05rem;height:1.05rem;margin-inline:.35rem .1rem;border:1px solid #a08a45;border-radius:50%;text-align:center;font:600 .74rem/1rem var(--display);color:#f3d56c}
-#pageSummary p .unrated{margin-left:0}
-.sectorList{display:flex;flex-wrap:wrap;gap:.2rem .9rem;padding-top:.3rem;font-size:.9rem}
-/* A profile starts with four figures. Everything else folds up under a line of its own. */
-.vitals{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.500rem,1fr));gap:.2rem 1.2rem;padding:.3rem 0 0}
-.vital{display:flex;flex-direction:column;justify-content:flex-start;min-width:0;padding:.25rem 0}
-.vital .label{font-size:.875rem;color:var(--muted)}
-.vital .figure{display:flex;align-items:center;gap:.6rem;font:600 1.35rem/1.25 var(--display);font-stretch:87.5%}
-.vital:hover .figure{color:#fff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
-.vital .detail{font-size:.875rem;line-height:1.35;color:var(--text)}
-/* A line over time. The small ones sit beside a total and have no labels of their own. */
-.spark{display:inline-block;flex:none;width:4.2rem;height:1.05rem;vertical-align:-.15rem}
-.riskValue .spark{margin-right:.55rem}
+.lede{position:relative;flex:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem 1.6rem;padding:.9rem var(--pad) .8rem;font-variant-numeric:tabular-nums}
+.lede h2{font-size:1.75rem;line-height:1.2}
+.lede p{color:var(--text);line-height:1.4}
+.lede .scope{color:var(--muted);font-size:.94rem}
+.lede .extra{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.75rem;padding-top:.3rem;font-size:.94rem}
+.lede .extra>.track{flex:1 0 100%;height:.75rem}
+.lede .extra .vitals{flex:1}
+.key .dot,.dot{display:inline-block;flex:none;width:.65rem;height:.65rem;border-radius:50%}
+.key>span>i{flex:none;width:.7rem;height:.7rem;border-radius:0}
+.fact{display:flex;align-items:center;gap:.45rem}
+.about{align-self:center;font-size:.9rem;line-height:1.4;color:var(--muted)}
+.about summary{list-style:none;width:1.4rem;height:1.4rem;border:1px solid #53657b;border-radius:50%;cursor:pointer;text-align:center;font:italic 600 .85rem/1.3rem Georgia,serif;color:var(--text)}
+.about summary::-webkit-details-marker{display:none}
+.about summary:hover,.about[open] summary{background:#26364a;color:#fff}
+.about[open]{flex:1 0 100%;order:9;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.2rem .8rem;padding-top:.5rem;border-top:1px solid var(--line)}
+.about[open] summary{grid-row:1/9}
+.about[open] p{grid-column:2;max-width:60rem;color:var(--text)}
+
+/* ---------- Tables ---------- */
+
+.track{display:flex;height:.5rem;background:#101923}
+.track i{flex:none;height:100%}
+.track i+i{box-shadow:inset 1px 0 var(--bg)}
+.track.bare{background:none}
+.track.tall{height:.65rem}
+.t{--gap:1.15rem}
+.th,.tr{display:grid;grid-template-columns:var(--cols);align-items:center;column-gap:var(--gap);width:100%;padding:0 var(--pad)}
+.th{position:sticky;z-index:2;top:0;min-height:2.3rem;padding-block:.35rem;background:var(--bg);border-bottom:1px solid var(--edge);font:500 .94rem/1.2 var(--display);font-stretch:87.5%;color:var(--muted)}
+.th button:hover{color:#fff}
+.th button[aria-pressed=true]{color:var(--ink)}
+.th button[aria-pressed=true]::after{content:" ↓"}
+.tr{position:relative;min-height:2.7rem;border-bottom:1px solid var(--row);line-height:1.3}
+button.tr:hover{background:#0e1622}
+.tr[aria-pressed=true]{background:var(--picked)}
+.tr>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr>.name{display:flex;align-items:center;gap:.6rem;font:600 1.06rem/1.25 var(--display);font-stretch:87.5%;overflow:hidden}
+.tr>.name>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tr>.name>span:only-child:not(.who,.pair){white-space:normal}
+.tr>.name>.you{flex:none}
+.tr>.name .you{font-size:.875rem;font-weight:500}
+.tr>.wrap,.tr>.wrap .who span{white-space:normal;line-height:1.25}
+.twin .who span{white-space:normal}
+.tr>.flow{display:flex;align-items:center;gap:.45rem}
+.tr>.note{display:none}
+.tr .muted{font-weight:400}
+.r{text-align:right}
+.tr b{font-family:var(--display);font-stretch:87.5%}
+.pair{display:inline-flex;flex-wrap:nowrap;align-items:center;gap:.5rem;min-width:0;max-width:100%}
+.pair .muted{font-size:.94rem;font-weight:400}
+/* A short name stays whole; the longer one beside it gives way. */
+.tr .pair .who.short{flex:none}
+.meter{display:grid;grid-template-columns:3.9rem minmax(0,1fr);align-items:center;gap:.75rem}
+.meter b{text-align:right}
+.duel{display:flex;gap:2px;height:.875rem}
+.duel i{height:100%;min-width:2px}
+.exchange{display:grid;grid-template-columns:3.3rem minmax(0,1fr) 3.3rem;align-items:center;gap:.6rem;font-family:var(--display);font-stretch:87.5%}
+.exchange b{text-align:right}
+.lines{display:grid;grid-template-columns:minmax(0,1fr) 5.4rem;align-items:center;gap:.7rem;font-size:.9rem;color:var(--text)}
+.bar>.muted{white-space:normal;line-height:1.25}
+.halves{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px}
+.halves>span{display:flex}
+.halves>span:first-child{justify-content:flex-end}
+.halves i{height:.65rem}
+[data-page=balance] .tr .halves{background:linear-gradient(var(--muted),var(--muted)) center/1px 100% no-repeat;padding-block:.17rem}
+.behind,.score .even{color:var(--muted)}
+/* 100% stands at two thirds of the bar. */
+.track.goal{position:relative;height:.75rem}
+.track.goal::after{content:"";position:absolute;left:66.667%;top:-.25rem;bottom:-.25rem;width:2px;background:var(--ink)}
+.tr>.bar:has(.goal){overflow:visible}
+.spark{display:block;width:100%;max-width:6rem;height:1.2rem;border-bottom:1px solid #33445a}
 .spark svg,.plot svg{width:100%;height:100%;overflow:visible}
-.spark{border-bottom:1px solid #33445a}
 .spark path[stroke]{stroke-width:1.5}
 .spark path:not([stroke]){display:none}
-.plot path[stroke]{stroke-width:2}
-.trend{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.25rem .6rem;margin:0;padding:.35rem var(--pad) .6rem}
-.trend figcaption{grid-column:1/-1;font-size:.875rem;color:var(--muted)}
+.tr>.opt:has(.spark){overflow:visible}
+.group{display:block;width:100%;padding:1.1rem var(--pad) .4rem;border-bottom:1px solid var(--row);font-size:.94rem;font-weight:500;color:var(--muted)}
+button.group{padding-block:.75rem;color:var(--text)}
+button.group::after{content:" +";color:var(--muted)}
+button.group[aria-expanded=true]::after{content:" −"}
+button.group:hover{color:#fff}
+.body>:is(.links,.fine,.part){margin:1rem var(--pad) 0}
+.body>h3.group{padding-top:1.6rem}
+.t.small{--gap:.5rem;font-size:.94rem}
+.t.small :is(.th,.tr){padding-inline:0;min-height:2rem}
+.t.small .th{position:static}
+.t.small .name{font-size:1rem;font-weight:500}
+
+/* The same rows with less room: first without the extra columns, then as cards. */
+@container news (max-width:58rem){
+  /* The explanation opens from a fixed spot beside the headline. */
+  .lede:has(.about){padding-right:calc(var(--pad) + 2.6rem)}
+  .lede:has(.about) .extra,.about[open]{margin-right:-2.6rem}
+  .about{display:block}
+  .about:not([open]){height:0}
+  .about summary{position:absolute;top:1.1rem;right:var(--pad);width:1.6rem;height:1.6rem;line-height:1.5rem}
+  .about summary::after{content:"";position:absolute;inset:-.6rem}
+  .t:not(.small){--gap:1rem}
+  .t:not(.small) :is(.th,.tr){grid-template-columns:var(--mid)}
+  .t:not(.small) .opt{display:none}
+}
+@container news (max-width:42rem){
+  .t:not(.small) .th{display:none}
+  .t:not(.small) .th:has(button){position:static;display:flex;flex-wrap:wrap;gap:.3rem 1.1rem}
+  .t:not(.small) .th:has(button)>span{display:none}
+  .t:not(.small) .tr{grid-template-columns:minmax(0,1fr) auto;gap:.4rem .9rem;padding-block:.75rem}
+  .t:not(.small) .tr>:not(.name,.val,.bar,.note){display:none}
+  .t:not(.small) .tr>.name{grid-area:1/1}
+  .t:not(.small) .tr>.val{grid-area:1/2;text-align:right;font:500 1.06rem/1.25 var(--display);font-stretch:87.5%}
+  .t:not(.small) .tr>.bar{grid-area:2/1/3/-1}
+  .t:not(.small) .tr>.note{grid-column:1/-1;display:block;white-space:normal;font-size:.9rem;line-height:1.35;color:var(--text)}
+  .t:not(.small) .tr>.val:has(.meter),.tr .meter{display:contents}
+  .t:not(.small) .meter>b{grid-area:1/2;font-size:1.06rem}
+  .t:not(.small) .meter>.track{grid-area:2/1/3/-1}
+  .t:not(.small) .tr:has(.meter)>.bar{display:none}
+}
+
+/* ---------- Details ---------- */
+
+#tops h1{font-size:2rem;line-height:1.12;overflow-wrap:anywhere}
+#tops h1.pair{flex-wrap:wrap}
+#tops h1.pair svg{width:1.05rem}
+#tops h1.pair .muted{font-size:inherit}
+.kicker{display:flex;align-items:center;gap:.5rem;font:500 1.06rem/1.3 var(--display);font-stretch:87.5%;color:var(--text)}
+.kicker .end{margin-left:auto;color:var(--ink)}
+.kicker .you{margin-left:auto}
+#leadTop{border-top:3px solid transparent}
+#leadTop h1{font-size:1.85rem}
+#leadRest{gap:1.15rem}
+.part{display:grid;gap:.55rem;align-content:start}
+.part>h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .7rem;font-size:1.125rem}
+.part>h2 small,.group small{font:400 .875rem/1.3 "Hanken Grotesk","Segoe UI",sans-serif;font-stretch:100%;color:var(--muted)}
+#rests .text{font-size:.94rem;line-height:1.45}
+.rows{display:grid;font-size:.94rem;line-height:1.3}
+.rows li{display:grid;align-items:center;gap:.75rem;min-height:2rem;border-bottom:1px solid var(--row)}
+.rows b{font-size:.98rem;text-align:right}
+.gauge{grid-template-columns:minmax(5rem,9.4rem) minmax(0,1fr) minmax(3.2rem,auto)}
+.gauge>:first-child{min-width:0;overflow-wrap:anywhere}
+.gauge .track{height:.65rem}
+.gauge>span:last-child{text-align:right;color:var(--text);font-size:.9rem}
+.twin{grid-template-columns:minmax(5rem,9.4rem) 3.4rem minmax(0,1fr) 3.4rem}
+#tieRest .twin{grid-template-columns:minmax(5rem,11.5rem) 3.4rem minmax(0,1fr) 3.4rem}
+.twin>:first-child{min-width:0;overflow-wrap:anywhere}
+.need{grid-template-columns:minmax(0,1fr) auto 3.6rem}
+.target{grid-template-columns:minmax(5rem,7rem) minmax(0,1fr) auto}
+.rows .link{line-height:1.3}
+.versus{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:.4rem 1.1rem;align-items:baseline;font-size:.94rem}
+.versus>:nth-child(3n+1){text-align:right}
+.versus>span{text-align:center;color:var(--muted)}
+.versus b{font-size:1.125rem;color:var(--text)}
+.versus:has(.ahead) b:not(.ahead){color:var(--muted)}
+.versus .ahead{color:#fff}
+.facts{display:grid;grid-template-columns:minmax(4.5rem,auto) minmax(0,1fr);gap:.45rem 1.1rem;font-size:.94rem;line-height:1.4}
+.facts dt{color:var(--muted)}
+.facts dd{color:var(--ink);overflow-wrap:anywhere}
+.facts dd small{display:block;font-size:.875rem}
+.goal svg,.names svg{width:.7rem}
+p.goal{display:flex;align-items:center;gap:.5rem;font-size:.94rem;line-height:1.4;color:var(--text)}
+p.names{display:flex;flex-wrap:wrap;gap:.25rem 1rem;font-size:.94rem}
+p.names .link{text-decoration-color:transparent}
+p.names .link:hover{text-decoration-color:currentColor}
+/* The most pressing problem of the open row. */
+.focus{display:grid;gap:.5rem;margin:-1.1rem calc(-1*var(--inset,1.75rem)) 0;padding:1.1rem var(--inset,1.75rem) 1.25rem;background:var(--picked)}
+.focus h2{margin:-.4rem 0 -.1rem;font-size:2.1rem;line-height:1.1}
+.focus .rows li{border:0;min-height:1.75rem}
+.focus .track{height:.85rem}
+
+/* ---------- Charts ---------- */
+
+.trend{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.4rem .6rem}
+.trend figcaption{grid-column:1/-1;margin-bottom:.3rem;font:600 1.125rem/1.2 var(--display);font-stretch:87.5%}
 .trend .scale{display:flex;flex-direction:column;justify-content:space-between;margin-block:-.55rem;text-align:right;font-size:.8rem;line-height:1.1rem;color:var(--muted)}
 .trend .span{grid-column:2;display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted)}
-.plot{position:relative;height:6.5rem;touch-action:pan-y;cursor:crosshair;
+.plot{position:relative;height:7rem;touch-action:pan-y;cursor:crosshair;
   background:linear-gradient(#1c2736,#1c2736) 0 0/100% 1px no-repeat,linear-gradient(#1c2736,#1c2736) 0 50%/100% 1px no-repeat,linear-gradient(#33445a,#33445a) 0 100%/100% 1px no-repeat}
+.plot path[stroke]{stroke-width:2}
 .plot:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .plot .hair{position:absolute;top:0;bottom:0;width:1px;background:#9aa8ba}
-.plot .dot{position:absolute;width:12px;height:12px;margin:-6px;border:2px solid var(--bg);border-radius:50%}
+.plot .dot{position:absolute;width:12px;height:12px;margin:-6px;border:2px solid var(--bg)}
 .plot .tip{position:absolute;bottom:calc(100% + .25rem);padding:.1rem .45rem;background:#1a2636;font-size:.875rem;white-space:nowrap;color:var(--text);pointer-events:none}
-.plot .tip b{margin-right:.2rem;font-weight:600;color:#fff}
-.section{border-top:1px solid var(--line)}
-.section:first-child{border-top:0}
-.section summary{display:flex;align-items:baseline;gap:.6rem;padding:.55rem var(--pad);cursor:pointer;list-style:none;font:500 1.05rem/1.3 var(--display);font-stretch:87.5%}
-.section summary::-webkit-details-marker{display:none}
-.section summary::before{content:"+";flex:none;width:.7rem;margin-right:-.15rem;color:var(--muted)}
-.section[open] summary::before{content:"–"}
-.section summary:hover{background:#101824}
-.section summary:focus-visible{outline:2px solid #fff;outline-offset:-2px}
-.section .gist{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;font-size:.92rem;color:var(--muted)}
-.section[open]{padding-bottom:.4rem}
-.section .riskNote{padding-block:.3rem}
-.goal.riskNote{padding-block:.25rem;color:var(--text)}
+.plot .tip b{margin-right:.2rem;color:#fff}
 
-.warRow .riskName{grid-column:1/-1}
-.warRow .riskName small{font-size:.875rem;font-weight:400;color:var(--muted)}
-.warRow .exchangeBars{grid-column:1/-1}
-.warRow .exchangeBars{font-family:var(--display);font-stretch:87.5%}
-.warRow[aria-expanded=true],.warDetail{background:var(--picked)}
-.warDetail{padding:.2rem var(--pad) .8rem;font-size:.92rem;color:var(--text)}
-.warDetail p{margin-top:.4rem}
-.measures{width:100%;border-collapse:collapse}
-.measures :is(th,td){padding:.3rem 0 .3rem .7rem;text-align:right;font-weight:400;vertical-align:top}
-.measures tbody :is(th,td){border-top:1px solid #22314490}
-.measures tbody th{padding-left:0;text-align:left;color:var(--muted)}
-.measures .ahead{color:var(--you);font-weight:600}
-@container news (max-width:20rem){
-  #sections{gap:.6rem}
-  #chapters{gap:.8rem}
-  #chapters button{font-size:1.02rem}
-  #tools #layers{gap:0 .6rem;font-size:.88rem}
+/* ---------- Faction profiles ---------- */
+
+.profileName{display:flex;align-items:center;gap:.7rem;font-size:2.1rem!important}
+.profileName svg{width:1.4rem}
+.vitals{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5rem,1fr));gap:.5rem 1.75rem}
+.vital{min-width:0;display:grid;align-content:start}
+.vital .label{color:var(--muted)}
+.vital .figure{display:flex;align-items:center;gap:.7rem;font:600 1.5rem/1.25 var(--display);font-stretch:87.5%}
+.vital .figure .spark{width:4.5rem}
+.vital:hover .figure{color:#fff;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em}
+.vital .detail{color:var(--text);line-height:1.35}
+.sheet{columns:26rem 2;column-gap:0;border-top:1px solid var(--line)}
+.sheet .part{break-inside:avoid;padding:1.2rem var(--pad) 1.35rem;border-bottom:1px solid var(--line);scroll-margin-top:1rem}
+.sheet .part>h2{font-size:1.3rem}
+.sheet .part>.track{height:.75rem}
+
+@media(max-width:1250px) and (min-width:901px){.focus{--inset:1.35rem}}
+@media(max-width:900px){
+  .lede{padding-block:.9rem .7rem;gap:.25rem 1.2rem}
+  .lede p{font-size:.94rem}
+  .th{top:0}
+  .tr{min-height:3rem}
+  .focus{--inset:var(--pad)}
+  .rows li{min-height:2.35rem}
+  .gauge{grid-template-columns:minmax(5rem,8.2rem) minmax(0,1fr) minmax(2.8rem,auto)}
+  .links{gap:.7rem 1.4rem}
+  .vitals{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .need{padding-block:.4rem}
+  .need .who{align-items:baseline}
+  .need .who span{white-space:normal}
 }
-@container news (max-height:46rem) or (max-width:24rem){.news>*{--tabs:2.5rem}}
-@media(max-width:1100px){.news{--pad:1.25rem}}
-/* The replacement bars end at 150%, so 100% sits at two thirds. */
-.riskTrack.goal{position:relative}
-.riskTrack.goal::after{content:"";position:absolute;left:66.667%;top:-.2rem;bottom:-.2rem;width:2px;margin-left:-1px;background:#e9eef5}
+@media(max-width:36rem){
+  /* Names get their own line, so the bars keep a readable length. */
+  :is(.twin,#tieRest .twin){grid-template-columns:3.6rem minmax(0,1fr) 3.6rem;gap:.2rem .75rem;padding-block:.5rem}
+  .twin>:first-child{grid-column:1/-1;justify-self:start}
+  .lede .vitals{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

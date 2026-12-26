@@ -3,8 +3,11 @@ import json
 import unittest
 from unittest import mock
 
+import archive_copy
+import campaign
 import contest
 import intel
+import invasions
 import rewrite
 from newsroom import Newsroom
 from test_newsroom import sample
@@ -48,6 +51,152 @@ class ContestTests(unittest.TestCase):
 
     def news(self, tag=None):
         return [n for n in self.desk.edition(8, 200)["news"] if tag in (None, n["tag"])]
+
+    def test_two_failed_assaults_outweigh_repeated_guard_orders_and_separate_civilian_losses(self):
+        beat = contest._beat
+        beats = [beat(100, "launch", "teladi", "xenon"), beat(140, "guard", "xenon", against=["freesplit"], ships=2),
+                 beat(720, "retreat", "teladi", reason="expired"), beat(4900, "launch", "teladi", "xenon"),
+                 beat(5520, "retreat", "teladi", reason="expired"),
+                 beat(5600, "guard", "xenon", against=["freesplit"], ships=1)]
+        names = {"freesplit": "Free Families", "xenon": "Xenon", "teladi": "Teladi Company"}
+        rows = [(t, "teladi", "xenon", "ship", "s", 0, 100_000, "Falcon Vanguard", "military", "")
+                for t in (141, 149, 149, 151, 151.71)]
+        rows += [(t, "xenon", "freesplit", "ship", "s", 0, 400_000, "M", "military", "") for t in (600, 1000)]
+        rows += [(6000, "freesplit", "xenon", "ship", "l", 1, 6_500_000, "Buffalo", "civilian", ""),
+                 (6100, "freesplit", "xenon", "ship", "m", 1, 500_000, "", "civilian", "Gas Miner")]
+        losses = contest._losses(rows, names, 100)
+        title, body = contest._write("Matrix #451", beats, "xenon", names, losses)
+        self.assertIn("holds Matrix #451 through two Teladi assaults", title)
+        self.assertIn("destroyed five Teladi fighters in 11 seconds", body)
+        self.assertIn("Both attacks ended in withdrawal", body)
+        self.assertIn("Buffalo freighter was worth more than eight times", body)
+        self.assertNotIn("lead ship", body)
+        self.assertLessEqual(len(body.split()), 85)
+        self.assertEqual(losses["sides"]["freesplit"]["models"], {"Buffalo freighter": 1, "Mining ship": 1})
+        self.assertEqual(losses["sides"]["xenon"]["military"], 2)
+        self.assertEqual(losses["sides"]["teladi"]["models"], {"Falcon Vanguard fighter": 5})
+        self.assertEqual(contest._published(beats, losses), 6100)
+        attacks = campaign.surveys(beats, [], 6100, names, losses)
+        self.assertEqual([a["lost"] for a in attacks], [5, 0])
+        self.assertEqual(contest._timeline("Matrix #451", beats, "xenon", names, 6100, attacks), [])
+
+    def test_survey_counts_are_snapshots_scoped_to_the_order_and_save(self):
+        beat = contest._beat
+        beats = [beat(500, "launch", "argon", "split"), beat(600, "retreat", "argon", reason="expired")]
+        db = self.desk.db
+        db.execute("INSERT INTO collection_parents(run,ranges) VALUES('child',?)", (json.dumps([["old", 550]]),))
+        for run, t, n in (("old", 490, 2), ("old", 510, 14), ("old", 570, 100), ("child", 590, 0), ("child", 630, 90)):
+            db.execute("INSERT INTO invasion_survey VALUES(?,?,?,?,?)",
+                       (run, t, "Reef", 1, json.dumps({"argon/s/fight": n, "split/m/fight": 30,
+                                                      "argon/m/trade": 14, "boron/m/fight": 99})))
+        points = invasions._local_surveys(db, "child", 0, 700)["Reef"]
+        parties = {"argon", "split"}
+        attack, = campaign.surveys(beats, points, 700, parties, contest._losses([], parties, 0))
+        self.assertEqual(attack["before"]["counts"], {"argon": 2, "split": 30})
+        self.assertEqual(attack["peak"], dict(time=510, counts={"argon": 14, "split": 30}))
+        self.assertEqual(attack["during"], dict(time=590, counts={"argon": 0, "split": 30}))
+        self.assertEqual(attack["lost"], 0)
+        earlier, = campaign.surveys(beats, points, 520, parties, contest._losses([], parties, 0))
+        self.assertIsNone(earlier["end"])
+        self.assertNotIn("lost", earlier)
+        self.assertEqual(earlier["during"]["time"], 510)
+
+    def test_archived_dispatch_can_supply_a_missing_survey_without_guessing_defenders(self):
+        f = dict(attacker="argon", victim="split", phase="retreat", first=100, defenders=["split", "xenon"],
+                 field=dict(time=550, attackers=0, defenders=30), steps=[["beachhead", 100, "ready"], ["retreat", 600, "expired"]])
+        story = dict(tag="Intel", time=600, facts=f)
+        parties = {"argon", "split", "xenon"}
+        def read():
+            a, = campaign.surveys(list(contest._from_article(story)), [], 600, parties, contest._losses([], parties, 0))
+            return a.get("during")
+        self.assertEqual(read(), dict(time=550, counts={"argon": 0}))
+        f["defenders"] = ["split"]
+        self.assertEqual(read()["counts"], {"argon": 0, "split": 30})
+        f["field"]["time"] = 610
+        self.assertIsNone(read())
+
+    def test_an_unchanged_burst_headline_still_extends_to_the_latest_loss(self):
+        self.frame(60, sectorOwners={"Reef": "split"}, plans=[], defences=[])
+        self.frame(100, plans=[plan("beachhead", "ready")], defences=[fleet(2)])
+        def shot(t, n):
+            return self.event("loss", t, f"ARG-{n:03}", "ARG Elite Vanguard", "argon", "split",
+                              1_000_000, "ship", purpose="fight")
+        self.frame(150, [shot(120 + i, i) for i in range(5)])
+        self.frame(210)
+        before, = self.news("Contest")
+        self.assertEqual(before["facts"]["shipLosses"]["argon"]["military"], 5)
+        self.frame(300, [shot(290, 6)])
+        self.frame(380)
+        after, = self.news("Contest")
+        self.assertEqual((before["title"], before["body"]), (after["title"], after["body"]))
+        self.assertEqual(after["time"], 290)
+        self.assertEqual(after["facts"]["shipLosses"]["argon"]["ships"], 6)
+        self.assertEqual(after["facts"]["credits"], 6_000_000)
+
+    def test_siege_counts_repeated_losses_and_never_erases_a_transfer(self):
+        beat = contest._beat
+        attacks = [beat(t, "lost", "split", "argon") for t in (200, 400, 600, 800)]
+        beats = [beat(100, "launch", "argon", "split"), *attacks,
+                 beat(840, "guard", "split", ships=2, against=["argon"])]
+        title, body = contest._write("Reef", beats, "split", {"argon": "Argon", "split": "Zyarth"}, {"sides": {}})
+        self.assertIn("holds Reef despite losing 4 stations", title)
+        self.assertIn("destroyed four Zyarth stations", body)
+        self.assertEqual(body.count("destroyed"), 1)
+        beats.append(beat(900, "control", "argon", "split"))
+        title, body = contest._write("Reef", beats, "argon", {"argon": "Argon", "split": "Zyarth"}, {"sides": {}})
+        self.assertIn("takes Reef", title)
+        self.assertNotIn("remains in control", body)
+
+    def test_campaign_counts_exclude_bystanders_friendly_fire_and_stations_and_preserve_unknown_duty(self):
+        rows = [(9, "argon", "split", "ship", "s", 0, 5),
+                (10, "argon", "split", "ship", "l", 0, 0),
+                (11, "split", "argon", "ship", "s", 0, 2, "Elite Vanguard", "military", ""),
+                (12, "argon", "split", "station", None, 0, 1_000_000),
+                (13, "boron", "split", "ship", "s", 0, 60),
+                (14, "split", "split", "ship", "s", 0, 10),
+                (15, "split", "argon", "ship", "s", 0, 100)]
+        loss = campaign.losses(rows, {"argon", "split"}, 10, 14)
+        self.assertEqual((loss["credits"], len(loss["ships"])), (2, 2))
+        self.assertEqual(campaign.figures(loss)["unpriced"], 1)
+        self.assertEqual(loss["sides"]["argon"]["military"], 0)
+        self.assertEqual(loss["sides"]["argon"]["models"], {"Unidentified": 1})
+        self.assertEqual(campaign.comparison(loss, {}), "")
+
+    def test_an_active_assault_can_lead_on_a_burst_but_never_assumes_a_retreat(self):
+        names = {"argon": "Argon", "split": "Zyarth", "xenon": "Xenon"}
+        beats = [contest._beat(20, "launch", "argon", "split"),
+                 contest._beat(40, "guard", "split", ships=3, against=["argon"])]
+        rows = [(30+i, "argon", "split", "ship", "s", 0, 1_000_000) for i in range(4)]
+        title, body = contest._write("Reef", beats, "split", names, contest._losses(rows, names, 20))
+        self.assertIn("loses four ships in under a minute", title)
+        self.assertNotIn("withdraw", body)
+        self.assertEqual(body.count("destroyed"), 1)
+        rows[-1] = (33, "argon", "xenon", "ship", "s", 0, 1_000_000)
+        title, body = contest._write("Reef", beats, "split", names, contest._losses(rows, names, 20))
+        self.assertNotIn("under a minute", title)
+        self.assertNotIn("destroyed four", body)
+
+    def test_archive_figures_use_independent_public_parties_bounds_and_corrected_prices(self):
+        db = self.desk.db
+        for i, (t, owner, credits) in enumerate([(10, "argon", 30), (20, "boron", 40), (25, "argon", 120),
+                                                (30, "argon", 50), (40, "argon", 500)]):
+            db.execute("""INSERT INTO war_log(run,time,code,owner,other,sector,asset,size,civil,credits,model,duty)
+                       VALUES('r',?,?,?,'split','Reef','ship','s',0,?,'Elite Vanguard','military')""",
+                       (t, f"ARG-{i:03}", owner, credits))
+        public = dict(time=26, start=15, parties=["argon","split"], credits=100, body="Estimated at 100 Cr.")
+        article = dict(tag="Contest", location="Reef", title="Published", body="Estimated at 220 Cr.", time=30,
+                       facts=dict(start=10, last=40, parties=["argon","split","boron"], credits=220, public=public))
+        patch = archive_copy.refresh(db, "r", article, {}, 100)
+        facts = patch["facts"]
+        self.assertEqual(facts["credits"], 240)
+        self.assertEqual(facts["shipLosses"]["argon"]["ships"], 3)
+        self.assertEqual(facts["public"]["credits"], 120)
+        self.assertEqual(list(facts["public"]["shipLosses"]), ["argon"])
+        self.assertEqual(facts["public"]["shipLosses"]["argon"]["ships"], 1)
+        self.assertNotIn("shipLosses", article["facts"])
+        self.assertNotIn("assaults", facts["public"])
+        db.execute("DELETE FROM war_log")
+        self.assertFalse(archive_copy.refresh(db, "r", article, {}, 100))
 
     def test_pious_mists_pairs_the_earlier_actions_and_distinguishes_the_latest_loss(self):
         beat = contest._beat

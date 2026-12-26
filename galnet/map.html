@@ -2,35 +2,38 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>GalNet News · Galaxy map</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/split.css">
-  <link rel="stylesheet" href="/risk.css">
-  <link rel="stylesheet" href="/invasions.css">
   <link rel="stylesheet" href="/pages.css">
   <script type="module" src="/app.mjs"></script>
 </head>
 <body>
   <template id="mapLayout">
+  <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/split.css">
   <link rel="stylesheet" href="/map.css">
-  <aside id="panel" aria-label="Details">
-    <header>
-      <a class="brand" href="/" title="Back to GalNet News">
-        <h1><img src="/galnet-map.svg" width="322" height="80" alt="GalNet News"></h1>
-      </a>
-      <span id="source" role="status"></span>
-      <time id="time" title="Game time"></time>
-    </header>
-    <label id="find"><span class="hush">Find a sector, ship or station</span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
-      <input id="search" type="search" placeholder="Find a sector, ship or station" autocomplete="off" spellcheck="false"></label>
-    <div id="detail"></div>
-  </aside>
-  <div class="split" data-size="panel" data-column="wide" data-label="Resize the details"></div>
-  <main>
+  <header class="top">
+    <h1><a href="/" title="Back to GalNet News"><img src="/galnet-map.svg" width="322" height="80" alt="GalNet News"></a></h1>
+    <nav id="chapters" aria-label="Main"></nav>
+    <p class="right clock"><span id="source" role="status"></span><time id="time" title="Game time"></time></p>
+  </header>
+  <div id="sub">
+    <div id="shown" role="group" aria-label="Show on the map"></div>
+    <div class="acts">
+      <button id="whole" class="link">Whole galaxy</button>
+      <button id="me" class="link">Find me</button>
+      <button id="showLegend" class="link" aria-controls="key" aria-expanded="false">Legend</button>
+    </div>
+  </div>
+  <div id="parts">
+    <aside id="panel" aria-label="Details">
+      <input id="search" class="field" type="search" placeholder="Find a sector, ship or station" aria-label="Find a sector, ship or station" autocomplete="off" spellcheck="false">
+      <div id="detail"></div>
+    </aside>
+    <div class="split" data-size="panel" data-column="wide" data-label="Resize the details"></div>
     <div id="stage">
       <canvas id="canvas" tabindex="0" role="img" aria-label="Galaxy map. WASD or arrow keys move, plus and minus zoom, and search finds any object."></canvas>
       <button id="toggle" aria-controls="panel" aria-expanded="true" title="Hide information" aria-label="Hide information">
@@ -42,20 +45,14 @@
       <p id="notice" hidden></p>
       <div id="tag" hidden></div>
       <div id="scale" hidden><i></i><span></span></div>
-      <div id="legend" hidden></div>
+      <div id="key" hidden></div>
       <div id="zoom">
         <button id="in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 18 18"><path d="M9 3v12M3 9h12"/></svg></button>
         <button id="out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 18 18"><path d="M3 9h12"/></svg></button>
       </div>
     </div>
-    <div id="bar">
-      <a id="backNews" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h18"/></svg>GalNet News</a>
-      <button id="whole"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10l5 8-5 8H7l-5-8Z"/><path d="M9 8h6l3 4-3 4H9l-3-4Z"/></svg>Whole galaxy</button>
-      <button id="me"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 1v7m0 8v7M1 12h7m8 0h7"/></svg>Find me</button>
-      <button id="showLegend" aria-controls="legend" aria-expanded="false">Legend</button>
-      <div id="layers" role="group" aria-label="Show on the map"></div>
-    </div>
-  </main>
+  </div>
+  <nav id="dock" aria-label="Main"></nav>
   </template>
 </body>
 </html>

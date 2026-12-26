@@ -1,4 +1,4 @@
-// The Invasions panel: what each faction is attacking, what it still lacks and what that means for you.
+// The Invasions page: what each faction is attacking, what it still lacks and what that means for you.
 import {clock, color, compact, demo, footing, fullName, plain, shortName, span, toll} from './feed.mjs'
 
 const VIEWS = {operations: 'Operations', fronts: 'Fronts', forces: 'Forces', record: 'Record'}
@@ -175,262 +175,218 @@ export const notable = op => op.phase !== 'preparing' || ['gathering', 'ready'].
 
 const SCORE = 'Strength is X4\'s own score for a force. It is not a number of ships.'
 const EXPLAINED = {
-  operations: [SCORE, 'Percentages compare the strength in position with the minimum X4 needs to launch. Lighter bars show strength that is assigned but not there yet.',
+  operations: [SCORE, 'Percentages compare the strength in position with the minimum X4 needs to launch. Lighter parts show strength that is assigned but not there yet.',
     'Launch also depends on timing and other orders.'],
-  fronts: [SCORE, 'Bars compare the strength each side has assigned to attack the other. Open a front to see its targets.'],
+  fronts: [SCORE, 'Bars compare the strength each side has assigned to attack the other. Select a front to see its targets.'],
   forces: [SCORE, 'Solid is strength assigned to attack, lighter is defence against specific invasions. Ships on ordinary patrol or without orders are in neither.', 'Larger warships are M, L and XL.'],
   record: ['Each campaign spans the first launch to the last outcome or now. Losses cover the attempts only.', 'Changes of control are listed separately.']
 }
-export function invasionPanel({$, el, button, hex, changed, state, render, storyRow, openAt, faction, hidden, about}) {
-  let data = null, summary = null, scroll = 0
+export function invasionPanel({$, el, button, hex, changed, state, render, storyRow, openAt, openProfile, faction, hidden, write, narrow, picked, pick, who, bar, meter, duel, table, link, links, section, gauge, rows, facts, versus}) {
+  let data = null, summary = null, focus = '', last = null
   const open = new Set()
   for (const [view, label] of Object.entries(VIEWS)) {
-    const node = button('', () => { Object.assign(state, {planView: view, planSector: ''}); render(); $('planList').scrollTop = 0 }, label)
+    const node = button('', () => { state.planView = view; state.planSector = ''; $('planList').scrollTop = 0; render() }, label)
     node.dataset.view = view
     $('planViews').append(node)
   }
-
+  // Targets are sectors, so a sector always brings up its operations. Without it, the page returns as it was.
+  let above = 0
   function filter(sector) {
-    if (!state.planSector) scroll = $('planList').scrollTop
+    if (!state.planSector) above = $('planList').scrollTop
     state.planSector = state.planSector === sector ? '' : sector
     render()
-    $('planList').scrollTop = state.planSector ? 0 : scroll
-    if (matchMedia('(max-width:900px)').matches) $('tools').scrollIntoView()
+    $('planList').scrollTop = state.planSector ? 0 : above
   }
 
-  const group = text => el('h4', 'riskGroup', text)
-  const note = text => el('p', 'riskNote', text)
-  const empty = text => el('p', 'lossEmpty', text)
-  const line = (label, ...value) => [el('dt', '', label), el('dd', '', ...value)]
-  const side = id => el('span', 'planSide', free(id) ? hex(null) : hex(color(id)), holderName(id))
-  function bar(parts, peak = 1) {
-    const track = el('span', 'riskTrack')
-    for (const [id, n, cls] of parts) {
-      const part = el('i', cls ?? '')
-      part.style.width = 100 * n / peak + '%'
-      part.style.background = color(id)
-      track.append(part)
-    }
-    return track
-  }
+  const muted = text => el('span', 'muted', text)
+  const side = id => free(id) ? el('span', 'who', hex(null), el('span', '', holderName(id))) : who(id, holderName(id))
   const worth = side => toll(side) + (side.credits ? ', ' + (side.unpriced ? 'at least ' : '') + compact(side.credits) : '')
+  const short = n => compact(n).replace(' Cr', '')
+  const lost = side => !side || !(side.ships || side.stations) ? muted('–') : side.credits ? (side.unpriced ? '≥ ' : '') + short(side.credits) : toll(side)
+  const place = name => link(name, () => { if (state.planSector !== name) filter(name) }, 'sector/' + name)
+  const pale = id => { const tint = color(id); return /^#......$/.test(tint) ? tint + '66' : tint }
+  const strength = (id, now, all) => bar([[now, color(id), 'In position'], [Math.max(0, all - now), pale(id), 'Assigned']])
 
-  // Strength is the game's assigned score. Local counts are hulls observed separately.
-  function balance(op) {
-    const {attack, defence, ours, theirs} = comparison(op)
-    const cell = (text, cls = '') => el('span', cls, text)
-    const measure = (n, format = String) => n == null ? 'Unknown' : format(n)
-    const loss = side => !side ? '—' : side.ships || side.stations ? worth(side) : 'None recorded'
-    const track = attack != null && defence != null && attack + defence > 0
-      ? bar([[op.faction, attack], ...op.guard.map(g => [g.faction, g.strength])], attack + defence) : null
-    const grid = el('span', 'planComparison',
-      cell(''), cell('Attacker', 'compareHeading'), cell('Defenders', 'compareHeading'),
-      cell('Assigned strength'), cell(measure(attack, round)), cell(measure(defence, round)),
-      cell('Local warships'), cell(measure(ours)), cell(measure(theirs)),
-      ...(op.lost ? [cell('Losses'), cell(loss(op.lost)), cell(loss(op.defenderLost))] : []))
-    return [track, grid, op.field ? el('span', 'riskFacts', (op.field.priority ? 'Priority survey ' : 'Local survey ') + clock(op.field.time))
-      : op.phase === 'attacking' ? null : el('span', 'riskFacts', 'Local survey unavailable or outdated')]
+  function outcome(a) {
+    const part = side => side.ships || side.stations
+    return el('li', '', el('time', '', (a.timed ? '' : 'by ') + clock(a.launched)), el('span', '', el('b', '', OUTCOMES[a.outcome]), a.ended ? ' at ' + clock(a.ended) : '',
+      part(a.lost) || part(a.destroyed) ? '. Lost ' + worth(a.lost) + ', destroyed ' + worth(a.destroyed) + '.' : '. No losses recorded.'))
   }
 
-  function table(op) {
+  function shipTable(op) {
     const {field} = op
-    if (!field) return null
-    const ids = [op.faction, ...new Set([op.holder, ...op.guard.map(g => g.faction)])].filter((id, i, all) => !free(id) && all.indexOf(id) === i)
-    const head = el('tr', '', el('th', '', 'Warships in the sector'), ...Object.values(SIZES).map(s => el('th', '', s)), el('th', '', 'Builders'))
-    const rows = ids.map(id => el('tr', '', el('th', '', hex(color(id)), holderName(id)),
-      ...Object.keys(SIZES).map(s => el('td', '', String(field.ships[id]?.[s] ?? 0))), el('td', '', String(field.builders[id] ?? 0))))
-    const node = el('table', 'planTable', el('thead', '', head), el('tbody', '', ...rows))
-    node.append(el('caption', '', 'Fleet survey at ' + clock(field.time) + (field.others ? ' · ' + count(field.others, 'warship') + ' from other factions' : '')))
-    return node
+    if (!field) return el('p', 'fine', op.phase === 'attacking' ? 'Waiting for an updated local ship count.' : 'Local survey unavailable or outdated.')
+    const ids = [op.faction, op.holder, ...op.guard.map(g => g.faction)].filter((id, i, all) => !free(id) && all.indexOf(id) === i)
+    const cell = n => n ? String(n) : muted('0')
+    return section(['Warships in the sector', el('small', '', 'Survey at ' + clock(field.time))],
+      table([{name: 'Faction', width: 'minmax(0,1fr)', cls: 'name'}, ...Object.values(SIZES).map(size => ({name: size, width: '2.6rem', cls: 'r'})), {name: 'Builders', width: '4.4rem', cls: 'r'}],
+        ids.map(id => ({key: 'field/' + id, cells: [side(id), ...Object.keys(SIZES).map(size => cell(field.ships[id]?.[size])), cell(field.builders[id])]})), 'small'),
+      field.others ? el('p', 'fine', count(field.others, 'warship') + ' from other factions.') : null)
   }
 
-  function card(op) {
-    const left = remaining(op, data.time)
-    const lost = op.destroyed && (op.destroyed.ships || op.destroyed.stations)
-      ? el('span', 'riskFacts', shortName(op.faction) + ' destroyed ' + worth(op.destroyed) + ' across all factions') : null
-    const node = button('planCard', () => filter(op.sector),
-      el('span', 'planWho', side(op.faction), '→', side(op.holder), el('span', 'planClock', op.phase === 'attacking' ? left : 'Withdrawing')),
-      el('span', 'planSector', op.sector), el('span', 'phaseLabel', stage(op, data.time)), el('span', 'planNeed', obstacle(op, data.time)),
-      op.stake ? el('span', 'planStake', stake(op)) : null, ...balance(op), lost)
-    node.style.setProperty('--faction', color(op.faction))
-    node.dataset.key = op.faction + op.sector
-    return node
+  function operation(op) {
+    const {attack, defence, ours, theirs} = comparison(op), measure = (n, format = String) => n == null ? 'Unknown' : format(n)
+    const r = readiness(op), left = remaining(op, data.time), reports = data.invasionReports ?? [], beats = timeline(op, reports)
+    const past = summary.past.filter(a => a.sector === op.sector && a.outcome !== 'active')
+    const ahead = (a, b) => a == null || b == null || a === b ? null : a > b ? 0 : 1
+    return {top: [el('p', 'kicker', side(op.faction), '→', side(op.holder), left ? el('span', 'end', left) : null), el('h1', '', op.sector),
+        el('p', 'text', obstacle(op, data.time)), op.stake ? el('p', 'stake', stake(op)) : null],
+      rest: [versus([
+          [measure(attack, round), 'Assigned strength', measure(defence, round), ahead(attack, defence)], [measure(ours), 'Warships seen there', measure(theirs), ahead(ours, theirs)],
+          op.lost && (op.lost.ships || op.lost.stations || op.defenderLost?.ships || op.defenderLost?.stations) && [lost(op.lost), 'Lost, Cr', lost(op.defenderLost), null]].filter(Boolean)),
+        op.destroyed && (op.destroyed.ships || op.destroyed.stations) ? el('p', 'text', shortName(op.faction) + ' destroyed ' + worth(op.destroyed) + ' across all factions.') : null,
+        shipTable(op),
+        facts([['Stage', stage(op, data.time)], ['Holder', free(op.holder) ? holderName(op.holder) : fullName(op.holder)],
+          op.force && ['Force', count(op.force.ships, 'lead ship') + ', strength ' + round(op.force.strength) + '. It needs ' + round(op.force.minimum) + ' to launch.'],
+          r && op.phase === 'preparing' && ['In position', 'Strength ' + round(op.force.ready) + ' of ' + round(op.force.minimum)],
+          op.deadline && op.phase === 'preparing' && ['Time limit', 'Preparation ends around ' + clock(op.deadline)], op.expedition && ['Range', 'Long-range force'],
+          ['Defence', op.guard.length ? op.guard.map(g => shortName(g.faction) + ' assigned ' + count(g.ships, 'lead ship') + ', strength ' + round(g.strength)).join('; ')
+            : op.force ? 'No assigned group reported' : 'Awaiting current force survey'],
+          op.platforms && ['Platforms', count(op.platforms, 'defence platform') + ' ordered in response']]),
+        beats.length ? section('How it unfolded', el('ol', 'beats', ...beats.slice(0, 14).map(b => el('li', '', el('time', '', (b.timed ? '' : 'by ') + clock(b.time)),
+          b.id === undefined ? el('span', '', b.text) : link(b.text, () => openAt(op.sector, b.id), 'beat/' + b.id))))) : null,
+        past.length ? section('Earlier attacks here', el('ol', 'beats', ...past.slice(0, 8).map(a => {
+          const node = outcome(a)
+          node.lastChild.prepend(shortName(a.faction) + ': ')
+          return node
+        }))) : null,
+        links(link(shortName(op.faction) + ' profile', () => openProfile(op.faction), 'profile/' + op.faction), !free(op.holder) && op.holder !== 'player' && link(shortName(op.holder) + ' profile', () => openProfile(op.holder), 'profile/' + op.holder))]}
   }
 
-  function planRow(op) {
-    const r = readiness(op)
-    const facts = [stage(op, data.time), r ? 'Strength ' + round(op.force.ready) + ' in position, ' + round(op.force.minimum) + ' needed to launch' : null,
-      op.force?.strength > op.force?.ready ? round(op.force.strength) + ' assigned in all' : null,
-      op.expedition ? 'Long-range force' : null, op.deadline ? 'Preparation limit ≈ ' + clock(op.deadline) : null].filter(Boolean).join(' · ')
-    const node = button('riskRow planRow', () => filter(op.sector),
-      el('span', 'riskName', op.sector), el('span', 'riskValue', r ? Math.floor(100 * Math.min(1, r.inPlace)) + '%' : '–'),
-      r ? bar([[op.faction, Math.min(1, r.inPlace)], [op.faction, Math.min(1, r.assigned ?? r.inPlace) - Math.min(1, r.inPlace), 'assigned']]) : null,
-      el('span', 'riskFacts', side(op.faction), '→', side(op.holder), el('span', '', facts)),
-      op.stake ? el('span', 'planStake', stake(op)) : null)
-    node.title = obstacle(op, data.time)
-    node.dataset.key = op.faction + op.sector
-    return node
-  }
-
-  function fold(key, label, rows) {
-    const node = el('details', 'planFold', el('summary', '', label), ...rows)
-    node.open = open.has(key)
-    node.ontoggle = () => node.open ? open.add(key) : open.delete(key)
-    return node
-  }
-
-  function operations() {
+  const keyOf = op => op.faction + '/' + op.sector
+  function operations(sector) {
     const {attacking, retreating, ready, gathering, early, unknown} = summary
-    return [
-      ...(attacking.length ? [group('Under attack now'), ...attacking.map(card)] : []),
-      ...(ready.length ? [group('Strength threshold met'), ...ready.map(planRow)] : []),
-      ...(gathering.length ? [group('Gathering'), ...gathering.map(planRow)] : []),
-      ...(retreating.length ? [group('Withdrawing'), ...retreating.map(card)] : []),
-      ...(early.length ? [fold('early', count(early.length, 'plan') + ' far from ready', early.map(planRow))] : []),
-      ...(unknown.length ? [fold('unknown', count(unknown.length, 'plan') + ' awaiting a current force reading', unknown.map(planRow))] : []),
-      ...(summary.all.length ? [] : [empty('No invasion plans' + (faction() ? ' involve ' + fullName(faction()) : '') + '.')])]
-  }
-
-  function attackRow(a) {
-    const lost = a.lost.ships + a.lost.stations, won = a.destroyed.ships + a.destroyed.stations
-    const node = button('riskRow', () => filter(a.sector),
-      el('span', 'riskName', hex(color(a.faction)), a.sector), el('span', 'riskValue ' + a.outcome, OUTCOMES[a.outcome]),
-      el('span', 'riskFacts', shortName(a.faction) + ' · ' + (a.timed ? '' : 'by ') + clock(a.launched) + (a.ended ? '–' + clock(a.ended) : '') +
-        (lost || won ? ' · lost ' + worth(a.lost) + ' · destroyed ' + worth(a.destroyed) : ' · no losses recorded')))
-    node.dataset.key = 'attack' + a.faction + a.launched
-    return node
-  }
-
-  function sectorPage(sector) {
-    const reports = data.invasionReports ?? []
-    const parts = summary.all.flatMap(op => {
-      const beats = timeline(op, reports)
-      return [op.phase === 'preparing' ? planRow(op) : card(op), ...(op.phase === 'preparing' ? [el('p', 'planNeed planPad', obstacle(op, data.time)),
-          el('div', 'planPad planPrep', ...balance(op))] : []), table(op),
-        el('dl', 'riskDetail', ...line('Holder', free(op.holder) ? holderName(op.holder) : fullName(op.holder)),
-          ...(op.force ? line('Force', count(op.force.ships, 'lead ship') + ', strength ' + round(op.force.strength) + ' of ' + round(op.force.minimum) + ' needed') : []),
-          ...line('Defence', op.guard.length ? op.guard.map(g => shortName(g.faction) + ' assigned ' + count(g.ships, 'lead ship') + ', strength ' + round(g.strength)).join('; ')
-            : op.force ? 'No assigned group reported' : 'Awaiting current force survey'),
-          ...(op.platforms ? line('Defence platforms', count(op.platforms, 'platform') + ' ordered in response') : [])),
-        group('How it unfolded'), el('ol', 'planTimeline', ...beats.map(b => el('li', b.own ? 'own' : '', el('time', '', (b.timed ? '' : 'by ') + clock(b.time)),
-          b.id === undefined ? el('span', '', b.text) : button('link', () => openAt(sector, b.id), b.text))))]
-    })
+    // Plans that are far from ready stay folded until a faction or sector is picked.
+    const quiet = [['early', count(early.length, 'plan') + ' far from ready', early], ['unknown', count(unknown.length, 'plan') + ' awaiting a force reading', unknown]]
+      .filter(([, , list]) => list.length).map(([key, label, list]) => ({key, label, list, open: open.has(key) || !!sector}))
+    const groups = [['Under attack now', attacking], ['Ready to launch', ready], ['Gathering', gathering], ['Withdrawing', retreating]].filter(([, list]) => list.length)
+    const listed = [...groups.flatMap(([, list]) => list), ...quiet.filter(q => q.open).flatMap(q => q.list)]
+    const id = picked('plans', listed.map(keyOf)), shown = listed.find(op => keyOf(op) === id)
+    focus = shown?.sector ?? sector
+    const line = op => {
+      const r = readiness(op), {attack, defence} = comparison(op), left = remaining(op, data.time), now = Math.min(1, r?.inPlace ?? 0)
+      return {key: keyOf(op), open: op === shown, pick: () => pick('plans', keyOf(op), op === shown), title: obstacle(op, data.time),
+        cells: [[el('span', '', op.sector), op.stake ? el('span', 'you', 'You') : null], [side(op.faction), muted('→'), side(op.holder)], stage(op, data.time),
+          op.phase !== 'preparing' ? left || muted('–') : r ? el('span', 'meter', el('b', '', Math.floor(100 * now) + '%'), strength(op.faction, now, Math.min(1, r.assigned ?? r.inPlace))) : muted('Unknown'),
+          attack == null ? muted('–') : round(attack) + ' – ' + (defence == null ? '?' : round(defence)), lost(op.lost)],
+        note: [shortName(op.faction) + ' → ' + holderName(op.holder), stage(op, data.time)].join(' · ')}
+    }
     const past = summary.attacks.filter(a => a.outcome !== 'active')
-    return [...(parts.length ? parts : [empty('Nobody is planning to invade ' + sector + '.')]),
-      ...(past.length ? [group('Earlier attacks'), ...past.map(a => attackRow(a))] : [])]
+    return {columns: [{name: 'Target', width: 'minmax(0,1.3fr)', cls: 'name'}, {name: 'Attacker and holder', width: 'minmax(13.4rem,1.5fr)', cls: 'flow'}, {name: 'Stage', width: 'minmax(0,1.4fr)', cls: 'wrap'},
+        {name: 'In position or time left', width: 'minmax(0,1.1fr)', cls: 'val'}, {name: 'Strength', width: '5.6rem', cls: 'r opt'}, {name: 'Lost, Cr', width: '5rem', cls: 'r opt'}],
+      rows: [...groups.flatMap(([label, list]) => [{group: label}, ...list.map(line)]), ...quiet.flatMap(q => [sector ? {group: q.label}
+        : {group: q.label, open: q.open, toggle: () => { open.has(q.key) ? open.delete(q.key) : open.add(q.key); render() }}, ...(q.open ? q.list.map(line) : [])])],
+      none: sector ? 'Nobody is planning to invade ' + sector + '.' : 'No invasion plans' + (faction() ? ' involve ' + fullName(faction()) : '') + '.',
+      body: sector && !shown && past.length ? [section('Earlier attacks here', el('ol', 'beats', ...past.map(outcome)))] : [], ...(shown && operation(shown))}
   }
 
-  function frontRow(pair, war) {
-    const {ids: [a, b], key, plans} = pair
-    const total = Object.values(pair.strength).includes(null) ? null : sum(Object.values(pair.strength))
-    const lines = (b ? [a, b] : [a]).map(id => {
-      const own = plans.filter(p => p.faction === id)
-      if (!own.length) return holderName(id) + ' plans no attack'
-      const at = phase => own.filter(p => p.phase === phase).length
-      return holderName(id) + ': ' + [at('attacking') && at('attacking') + ' attacking', at('retreating') && at('retreating') + ' withdrawing',
-        at('preparing') && at('preparing') + ' planned'].filter(Boolean).join(', ') + ' · strength ' + round(pair.strength[id])
-    })
-    const record = b && footing(war, a).rows.find(r => r.them === b)
-    const node = fold('front/' + key, '', [el('div', 'planTargets', ...plans.map(p => button('link', () => filter(p.sector), p.sector + ' ' + p.phase)))])
-    node.querySelector('summary').append(el('span', 'planWho', side(a), b ? pair.mutual ? '↔' : plans[0].faction === a ? '→' : '←' : '→', side(b ?? 'ownerless'),
-      pair.live ? el('span', 'planClock', count(pair.live, 'attack') + ' now') : null),
-      total ? bar(Object.entries(pair.strength).map(([id, n]) => [id, n]), total) : '', ...lines.map(text => el('span', 'riskFacts', text)),
-      record ? el('span', 'riskFacts', 'Losses in ' + span(state.hours) + ': ' + holderName(a) + ' ' + worth(record.lost) + ' · ' + holderName(b) + ' ' + worth(record.won)) : '')
-    return node
+  function frontPage(war) {
+    const list = fronts(summary.all), id = picked('fronts', list.map(p => p.key)), shown = list.find(p => p.key === id)
+    const amount = pair => Object.values(pair.strength).includes(null) ? null : Object.values(pair.strength)
+    const at = (pair, id, phase) => pair.plans.filter(p => p.faction === id && p.phase === phase).length
+    const arrow = pair => !pair.ids[1] ? '→' : pair.mutual ? '↔' : pair.plans[0].faction === pair.ids[0] ? '→' : '←'
+    const peak = Math.max(1, ...list.flatMap(p => amount(p) ?? []))
+    const detail = pair => {
+      const {ids: [a, b], plans} = pair, record = b && footing(war, a).rows.find(r => r.them === b)
+      const own = id => {
+        const list = plans.filter(p => p.faction === id)
+        return list.length ? [['attacking', 'attacking'], ['retreating', 'withdrawing'], ['preparing', 'planned']].filter(([phase]) => at(pair, id, phase)).map(([phase, text]) => at(pair, id, phase) + ' ' + text).join(', ') : 'No attack planned'
+      }
+      return {top: [el('h1', 'pair', side(a), muted(arrow(pair)), side(b ?? 'ownerless')), el('p', 'text', pair.live ? count(pair.live, 'attack') + ' under way.' : pair.near ? count(pair.near, 'attack') + ' close to launch.' : 'No attack is close to launch.')],
+        rest: [facts([[holderName(a), own(a) + '. Strength ' + round(pair.strength[a])], b && [holderName(b), own(b) + (pair.strength[b] === undefined ? '.' : '. Strength ' + round(pair.strength[b]))],
+            record && ['Losses', 'In ' + span(state.hours) + ': ' + holderName(a) + ' ' + worth(record.lost) + ', ' + holderName(b) + ' ' + worth(record.won)]]),
+          section('Targets', el('ul', 'rows', ...plans.map(p => el('li', 'target', side(p.faction), place(p.sector), el('span', 'text', stage(p, data.time)))))) ]}
+    }
+    return {columns: [{name: 'Front', width: 'minmax(0,1.6fr)', cls: 'name'}, {name: 'Assigned strength', width: 'minmax(0,1.6fr)', cls: 'bar'}, {name: 'Attacks now', width: '6.2rem', cls: 'val r'}, {name: 'Close to launch', width: '7rem', cls: 'r'}, {name: 'All plans', width: '5rem', cls: 'r opt'}],
+      rows: list.map(pair => {
+        const {ids: [a, b], key} = pair, n = id => pair.strength[id] ?? 0, known = amount(pair)
+        return {key: 'front/' + key, open: pair === shown, pick: () => pick('fronts', key, pair === shown),
+          cells: [el('span', 'pair', side(a), muted(arrow(pair)), side(b ?? 'ownerless')), known ? el('span', 'exchange', el('b', '', round(n(a))), b ? duel([a, n(a)], [b, n(b)]) : bar([[n(a) / peak, color(a)]]), el('span', '', b ? round(n(b)) : '')) : muted('Strength unknown'),
+            pair.live ? String(pair.live) : muted('0'), pair.near ? String(pair.near) : muted('0'), String(pair.plans.length)],
+          note: [pair.live && count(pair.live, 'attack') + ' under way', pair.near && pair.near + ' close to launch', count(pair.plans.length, 'plan')].filter(Boolean).join(' · ')}
+      }), none: 'No fronts to show.', ...(shown && detail(shown))}
   }
 
-  function forceRow(row, peak) {
-    const {fleet: ships} = row, weak = weakest(summary.every, row.id)
-    const measured = row.attack != null && row.defence != null
-    const node = el('div', 'riskRow', el('span', 'riskName', hex(color(row.id)), fullName(row.id)), el('span', 'riskValue', measured ? round(row.attack + row.defence) : 'Unknown'),
-      measured ? bar([[row.id, row.attack], [row.id, row.defence, 'assigned']], peak) : null,
-      el('span', 'riskFacts', 'Attack ' + round(row.attack) + ' · Defence ' + round(row.defence)),
-      ships ? el('span', 'riskFacts', ships.away ? ships.away + ' of ' + count(ships.large, 'larger warship') + ' outside its own space' :
-        ships.large ? 'All ' + count(ships.large, 'larger warship') + ' in its own space' : 'No larger warships seen') : null,
-      weak ? el('span', 'riskFacts', 'Thinnest target: ', button('link', () => filter(weak.sector), weak.sector), ', ' +
-        (weak.warships ? count(weak.warships, 'warship') : 'no warships') + ' seen') : null)
-    return node
+  function forcePage(channel) {
+    const list = data.invasions.factions.filter(f => !channel || f.id === channel).sort((a, b) => b.attack + b.defence - a.attack - a.defence)
+    const peak = Math.max(1, ...list.map(f => f.attack + f.defence)), id = picked('forces', list.map(f => f.id), channel), shown = list.find(f => f.id === id)
+    const detail = row => {
+      const weak = weakest(summary.every, id), plans = summary.every.filter(op => op.faction === id), {fleet: ships} = row
+      const most = Math.max(1, ...plans.map(p => p.force?.strength ?? 0))
+      return {top: [el('p', 'kicker', who(id)), el('h1', '', row.attack == null || row.defence == null ? 'Strength unknown' : 'Strength ' + round(row.attack + row.defence)), el('p', 'text', 'Attack ' + round(row.attack) + ', defence ' + round(row.defence) + '.')],
+        rest: [facts([ships && ['Larger ships', ships.away ? ships.away + ' of ' + count(ships.large, 'larger warship') + ' outside its own space' : ships.large ? 'All ' + count(ships.large, 'larger warship') + ' in its own space' : 'None seen'],
+            weak && ['Thinnest target', place(weak.sector), ', ' + (weak.warships ? count(weak.warships, 'warship') : 'no warships') + ' seen']]),
+          plans.length ? section('Its plans', rows(plans.sort((a, b) => (b.force?.strength ?? 0) - (a.force?.strength ?? 0)).slice(0, 8).map(p => gauge(place(p.sector), (p.force?.strength ?? 0) / most, round(p.force?.strength), color(id))))) : el('p', 'text', 'It plans no attack.'),
+          links(link('Faction profile', () => openProfile(id), 'profile/' + id))]}
+    }
+    return {columns: [{name: 'Faction', width: 'minmax(0,1.3fr)', cls: 'name'}, {name: 'Strength', width: 'minmax(0,2fr)', cls: 'val'}, {name: 'Attack', width: '5rem', cls: 'r'}, {name: 'Defence', width: '5rem', cls: 'r'}, {name: 'Thinnest target', width: 'minmax(0,1.2fr)', cls: 'opt'}],
+      rows: list.map(row => {
+        const known = row.attack != null && row.defence != null, weak = weakest(summary.every, row.id)
+        return {key: 'force/' + row.id, open: row === shown, pick: () => pick('forces', row.id, row === shown),
+          cells: [who(row.id), known ? el('span', 'meter', el('b', '', round(row.attack + row.defence)), strength(row.id, row.attack / peak, (row.attack + row.defence) / peak)) : muted('Unknown'), round(row.attack), round(row.defence), weak ? weak.sector : muted('–')],
+          note: 'Attack ' + round(row.attack) + ' · defence ' + round(row.defence)}
+      }), none: 'No force readings yet.', ...(shown && detail(shown))}
   }
 
   function record() {
-    const attacks = summary.attacks
-    if (!attacks.length) return [empty('No launched invasions on record since ' + clock(data.invasions.since ?? data.time) + '.')]
-    const groups = campaigns(attacks, data.invasions.transfers, data.time)
-    const totals = scoreboard(attacks).map(row => {
-      const decided = row.won + row.withdrew
-      return el('div', 'riskRow', el('span', 'riskName', hex(color(row.id)), fullName(row.id)),
-        el('span', 'riskValue', decided ? row.won + ' of ' + decided + ' decided attacks won' : 'No decided attacks'),
-        el('span', 'riskFacts', [count(row.launched, 'attack') + ' launched', row.active && row.active + ' under way',
-          row.withdrew && row.withdrew + ' withdrew', row.other && row.other + ' called off or unknown'].filter(Boolean).join(' · ')))
-    })
-    const rows = groups.map(c => {
-      const duration = Math.max(0, Math.round((c.end - c.first) / 60))
-      const lines = [note('Attacker lost ' + worth(c.lost) + ' · defenders lost ' + worth(c.defence)),
-        ...c.changes.map(e => note(clock(e.time) + ' · ' + holderName(e.previous) + ' → ' + holderName(e.current))),
-        ...c.attempts.map(a => attackRow(a))]
-      const node = fold('campaign/' + c.key, '', lines)
-      node.classList.add('campaign')
-      node.querySelector('summary').append(el('span', 'planWho', side(c.faction), '→', c.sector),
-        el('span', 'riskFacts', count(c.attempts.length, 'attempt') + ' · ' + duration + ' min span · ' + OUTCOMES[c.attempts[0].outcome]),
-        el('span', 'riskFacts', 'Attacker lost ' + worth(c.lost) + ' · destroyed ' + worth(c.destroyed)))
-      return node
-    })
-    return [group('Campaigns · last 24 game hours'), ...rows, group('Attacking factions'), ...totals]
+    const {attacks} = summary, groups = campaigns(attacks, data.invasions.transfers, data.time), id = picked('record', groups.map(c => c.key)), shown = groups.find(c => c.key === id)
+    focus = shown?.sector ?? ''
+    const board = scoreboard(attacks), most = Math.max(1, ...board.map(row => row.launched)), minutes = c => Math.max(0, Math.round((c.end - c.first) / 60)) + ' min'
+    return {columns: [{name: 'Target', width: 'minmax(0,1.3fr)', cls: 'name'}, {name: 'Attacker', width: 'minmax(0,1fr)'}, {name: 'Latest outcome', width: 'minmax(0,1.3fr)', cls: 'val'}, {name: 'Attempts', width: '5rem', cls: 'r'}, {name: 'Span', width: '5.4rem', cls: 'r opt'},
+        {name: 'Lost, Cr', width: '5.2rem', cls: 'r opt'}, {name: 'Destroyed, Cr', width: '6.6rem', cls: 'r opt'}],
+      rows: groups.map(c => ({key: 'campaign/' + c.key, open: c === shown, pick: () => pick('record', c.key, c === shown),
+        cells: [c.sector, side(c.faction), OUTCOMES[c.attempts[0].outcome], String(c.attempts.length), minutes(c), lost(c.lost), lost(c.destroyed)],
+        note: shortName(c.faction) + ' · ' + count(c.attempts.length, 'attempt') + ' in ' + minutes(c)})),
+      none: 'No launched invasions on record since ' + clock(data.invasions.since ?? data.time) + '.',
+      body: board.length ? [el('h3', 'group', 'Attacking factions'), table([{name: 'Faction', width: 'minmax(0,1.3fr)', cls: 'name'}, {name: 'Attacks', width: 'minmax(0,1.6fr)', cls: 'val'}, {name: 'Won', width: '7rem', cls: 'r'}, {name: 'Withdrew', width: '5.4rem', cls: 'r opt'}, {name: 'Under way', width: '5.6rem', cls: 'r opt'}, {name: 'Called off', width: '5.6rem', cls: 'r opt'}],
+        board.map(row => {
+          const decided = row.won + row.withdrew
+          return {key: 'board/' + row.id, cells: [who(row.id), meter(String(row.launched), row.launched / most, color(row.id)), decided ? row.won + ' of ' + decided : muted('None decided'), ...[row.withdrew, row.active, row.other].map(n => n ? String(n) : muted('0'))],
+            note: decided ? row.won + ' of ' + decided + ' decided attacks won' : 'No decided attacks'}
+        }))] : [],
+      ...(shown && {top: [el('p', 'kicker', side(shown.faction)), el('h1', '', shown.sector), el('p', 'text', OUTCOMES[shown.attempts[0].outcome] + ' after ' + count(shown.attempts.length, 'attempt') + ' in ' + minutes(shown) + '.')],
+        rest: [facts([['Attacker lost', worth(shown.lost)], ['Defenders lost', worth(shown.defence)], ['Destroyed in all', worth(shown.destroyed)]]),
+          section('Attempts', el('ol', 'beats', ...shown.attempts.map(outcome))),
+          shown.changes.length ? section('Changes of control', el('ol', 'beats', ...shown.changes.map(e => el('li', '', el('time', '', clock(e.time)), el('span', '', holderName(e.previous) + ' to ' + holderName(e.current)))))) : null]})}
   }
 
   function draw(next) {
     data = next
-    const sector = state.planSector, channel = faction() ?? ''
-    for (const node of $('planViews').children) node.setAttribute('aria-pressed', !sector && node.dataset.view === state.planView)
+    const sector = state.planSector, channel = faction() ?? '', view = sector ? 'operations' : state.planView
+    for (const node of $('planViews').children) node.setAttribute('aria-pressed', node.dataset.view === view)
     if (hidden() || !data.invasions) {
       summary = null
-      changed('planStories', null)
-      if (!changed('plans', [hidden(), data === demo])) return
-      $('planStories').replaceChildren()
-      $('planHead').hidden = $('planStories').hidden = true
-      $('planSummary').replaceChildren(empty(hidden() ? 'Intelligence reports are hidden. Turn them on below the map.'
-        : data === demo ? 'Invasions need a live game.' : 'Waiting for invasion data…'))
-      return $('planList').replaceChildren()
+      focus = ''
+      if (changed('plans', [hidden(), data === demo])) write('plan', {lines: [hidden() ? 'Intelligence reports are hidden. Turn them on below the map.'
+        : data === demo ? 'This page needs a live game.' : 'Waiting for invasion data…']}, {moved: true})
+      return
     }
     const war = data.war
-    if (changed('plans', [data.run, data.invasions, !!data.stale, Math.floor(data.time / 60), sector, channel, state.planView, state.hours, war?.fronts, sector && data.invasionReports])) {
-      summary = {...invasionSummary(data.invasions, {channel, sector}), every: data.invasions.operations.map(o => ({...o, sector: plain(o.sector)}))}
-      const list = $('planList'), focused = list.contains(document.activeElement) && document.activeElement.dataset.key
-      const {attacking, ready} = summary
-      const scope = data.invasions.measured ? el('div', 'riskScope', 'Forces at ' + clock(data.invasions.measured)) : null
-      const risky = summary.all.filter(o => o.stake && notable(o))
-      const old = data.invasions.measured == null || data.time - data.invasions.measured > 600
-      $('planSummary').replaceChildren(...[scope, el('h3', '', !sector && state.planView === 'record' ? count(summary.attacks.length, 'attack') + ' recorded' : sector ? attacking.length ? 'Under attack' : 'Not under attack' : attacking.length ? count(attacking.length, 'invasion') + ' under way' : 'No invasions under way'),
-        sector ? null : state.planView === 'record' ? el('p', '', 'Observations since ' + clock(data.invasions.since ?? data.time))
-          : el('p', '', ready.length ? count(ready.length, 'force') + ' at launch strength' + (ready.length < 4 ? ' · ' + ready.map(o => o.sector).join(', ') : '') : 'No additional force confirmed at launch strength'),
-        ...(risky.length ? [el('p', 'planStake', 'Your property is in the path of ' + count(risky.length, 'invasion'))] : []),
-        ...(data.stale ? [el('p', '', 'X4 is not sending data. This is how things stood at ' + clock(data.time) + '.')] : []),
-        ...(old && !data.stale ? [el('p', '', 'Force survey missing or outdated.')] : []),
-        ...(!data.invasions.surveyed && !data.stale ? [el('p', '', 'Local fleet survey missing or outdated.')] : []),
-        about('plans' + (sector ? '' : state.planView), ...(sector ? EXPLAINED.operations : EXPLAINED[state.planView]))].filter(Boolean))
-      let rows
-      if (sector) rows = sectorPage(sector)
-      else if (state.planView === 'fronts') {
-        const list = fronts(summary.all)
-        rows = list.length ? [...list.map(p => frontRow(p, war))] : [empty('No fronts to show.')]
-      } else if (state.planView === 'forces') {
-        const factions = data.invasions.factions.filter(f => !channel || f.id === channel).sort((a, b) => b.attack + b.defence - a.attack - a.defence)
-        const peak = Math.max(1, ...factions.map(f => f.attack + f.defence))
-        rows = factions.map(f => forceRow(f, peak))
-      } else if (state.planView === 'record') rows = record()
-      else rows = operations()
-      list.replaceChildren(...rows.filter(Boolean))
-      if (focused) [...list.querySelectorAll('button')].find(b => b.dataset.key === focused)?.focus({preventScroll: true})
-    }
-    const stories = invasionStories(data.invasionReports ?? [], channel, sector)
-    if (!changed('planStories', [stories, sector])) return
-    $('planHead').hidden = $('planStories').hidden = !stories.length
-    $('planStories').replaceChildren(...stories.map(item => storyRow(item, {detail: plain(item.location)})))
+    if (!changed('plans', [data.run, data.invasions, !!data.stale, Math.floor(data.time / 60), sector, channel, view, state.hours, war?.fronts, state.picks, narrow.matches, [...open], data.invasionReports])) return
+    const spot = [view, sector, channel].join('|'), moved = spot !== last
+    last = spot
+    const every = data.invasions.operations.map(o => ({...o, sector: plain(o.sector)}))
+    summary = {...invasionSummary(data.invasions, {channel, sector}), every, past: data.invasions.attacks.map(a => ({...a, sector: plain(a.sector)})).reverse()}
+    focus = sector
+    const {attacking, ready} = summary, risky = summary.all.filter(o => o.stake && notable(o))
+    const old = data.invasions.measured == null || data.time - data.invasions.measured > 600
+    const page = view === 'fronts' ? frontPage(war) : view === 'forces' ? forcePage(channel) : view === 'record' ? record() : operations(sector)
+    // Intelligence reports about the open sector, or the latest ones.
+    const stories = invasionStories(data.invasionReports ?? [], channel, focus)
+    if (stories.length && page.rest) page.rest = [...page.rest, section('Invasion reports', el('div', 'stories', ...stories.map(item => storyRow(item, {action: () => openAt(plain(item.location), item.id), detail: plain(item.location)}))))]
+    write('plan', {...page, scope: data.invasions.measured ? 'Forces at ' + clock(data.invasions.measured) : null,
+      title: view === 'record' ? count(summary.attacks.length, 'attack') + ' recorded' : sector ? attacking.length ? 'Under attack' : 'Not under attack' : attacking.length ? count(attacking.length, 'invasion') + ' under way' : 'No invasions under way',
+      lines: [view === 'record' ? 'Observations since ' + clock(data.invasions.since ?? data.time) + '. Campaigns cover the last 24 game hours.'
+          : sector ? null : ready.length ? count(ready.length, 'force') + ' at launch strength' + (ready.length < 4 ? ': ' + ready.map(o => o.sector).join(', ') : '') + '.' : 'No other force is confirmed at launch strength.',
+        risky.length ? el('span', 'stake', 'Your property is in the path of ' + count(risky.length, 'invasion') + '.') : null,
+        data.stale ? 'X4 is not sending data. This is how things stood at ' + clock(data.time) + '.' : null,
+        old && !data.stale ? 'Force survey missing or outdated.' : null, !data.invasions.surveyed && !data.stale ? 'Local fleet survey missing or outdated.' : null],
+      about: EXPLAINED[view]}, {moved, key: view})
   }
 
-  const shown = () => !summary ? [] : state.planSector || faction() ? summary.all : summary.all.filter(notable)
+  const shown = () => !summary ? [] : state.planSector || faction() ? summary.all : summary.all.filter(op => notable(op) || op.sector === focus)
   return {
-    draw, filter,
+    draw, filter, focus: () => focus,
     // The map draws the same plans as the list. Early plans appear once a faction or sector is picked.
     markers: shown,
     reading(sector) {

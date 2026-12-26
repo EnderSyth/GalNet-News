@@ -10,7 +10,7 @@ For development, run `python galnet/server.py` from the repository root on Windo
 - **Live** shows the ship, sector, active mission, offer count, territory totals and diplomacy matrix. The bridge reports faction sector counts and ownership changes. Named locations and operations can also appear in public X4 news. Individual mission offer descriptions are a demo feature.
 - **Stale** marks a snapshot older than ten seconds. Opening another tab or restarting the companion preserves the most recent edition. Loading a save starts fresh live tracking and restores eligible stories from that exact save. A quick X4 interface reload preserves the edition and active engagements when the game process, clock and X4Native log confirm continuity.
 
-The default **Front page** shows up to six stories from the last two hours of game time. Change the range to one, two, four or eight hours. The newsroom applies the faction and time filters to the retained stories before picking headlines. **On the wire** at the bottom steps through recent reports that missed the front page.
+The default **Front page** shows up to six stories from the last two hours of game time. Change the range to one, two, four or eight hours. The newsroom applies the faction and time filters to the retained stories before picking headlines. One story has the most room, up to three more follow below it and **Latest** lists recent reports, including those that missed the front page. **You** shows your situation, stories that affect you and your active mission.
 
 GalNet News writes its own reports in third person. Bridge 1.13 reads the optional organization name from X4’s Empire screen with `GetPlayerFactionName(true)`. If the name is blank or the bridge lacks this field, reports refer to an independent operator. The pilot’s personal name is never used as a substitute. Renaming the organization affects new reports and subsequent updates. Imported game bulletins and mission text retain their original wording.
 
@@ -22,35 +22,37 @@ GalNet News writes its own reports in third person. Bridge 1.13 reads the option
 
 The desk can show fewer than six items when there is little variety. Importance is assigned from the recorded facts before any optional rewrite. The ranking constants are in [frontpage.py](frontpage.py).
 
-On a faction channel, **Front page**, **Major** and **On the wire** give priority to fighting in the faction's territory, confirmed attacks on the lead asset by that faction and its own station or capital losses. A faction also qualifies if it destroyed at least five ships and more than half of the ships lost in the fight. For other fights with priced losses, the faction must account for at least 25% of the value destroyed or lose at least 20M Cr. When no loss values are available, a clear two-sided clash or a named victim can qualify. The desk weighs a participant's own losses abroad and gives extra weight to shortages at its own stations in its territory. A contested-sector story ranks high for the faction that holds the sector, its attackers and the two sides of the headline event. It ranks lower for others, such as a third faction that sent defenders. **All reports** keeps minor mentions. Selecting a sector on the map still shows all reports for that sector.
+On **Major**, **All reports** and sector lists, choose a headline below the map to read the full article on the left. On phones, tap a headline to expand the story in place.
 
-The line beside each headline matches the color of its story type. Hexagons and the channel bar use faction colors. White marks the selected headline, green marks the player and amber marks the active mission.
+With a faction selected, **Front page**, **Major** and **Latest** give priority to fighting in the faction's territory, confirmed attacks on the lead asset by that faction and its own station or capital losses. A faction also qualifies if it destroyed at least five ships and more than half of the ships lost in the fight. For other fights with priced losses, the faction must account for at least 25% of the value destroyed or lose at least 20M Cr. When no loss values are available, a clear two-sided clash or a named victim can qualify. The desk weighs a participant's own losses abroad and gives extra weight to shortages at its own stations in its territory. A contested-sector story ranks high for the faction that holds the sector, its attackers and the two sides of the headline event. It ranks lower for others, such as a third faction that sent defenders. **All reports** keeps minor mentions. Selecting a sector on the map still shows all reports for that sector.
 
-- **Faction bar:** each faction's width follows its sector count. Select one to filter the news, map and relations. **Factions** beside it lists every faction, including those without sectors. Search by name or by the three-letter code in station names, then select one to open its profile.
+The label above each headline has the color of its story type. Hexagons, bars and the faction bar use faction colors. White marks the open story or sector on the map, green marks you and gold marks the active mission.
+
+- **Faction bar:** each faction's width follows its sector count. Select one to filter every page and the map. On a phone, a menu at the top does the same. The last entry lists every faction, including those without sectors. Search by name or by the three-letter code in station names, then select one to open its profile.
 - **Lead story:** select any headline to read it in place and find it on the map. Solid hexagons count destroyed ships and stations. Outlined hexagons count other distinct targets hit. Both use the owner's faction color. Fights with more than 40 targets get one bar per faction instead: the solid part is destroyed, the outlined part was hit and survived. GalNet News reconstructs older charts when recorded events match the report totals. Gray marks indicate missing attribution.
 - **Galaxy map:** select a sector to list every report that covers it in the chosen time range. A dot marks a sector with reports. A sector with none shows the closest reports. Select it again or remove its filter to return. Hover over a sector for its owner, plans against it and the number of reports. The map names the sectors that matter most on the open page. **Legend** explains the colors and marks.
-- **Tabs:** **Reports**, **Combat** and **Trade** each open a row of pages. The time range on the right applies to all of them. The faction and sector that narrow a page appear as filters above it. Select one to remove it, or **Clear all**. After you follow a link to another page, a link such as **Back to Strength** returns to where you were, with the same filters and scroll position. See [Combat, Trade and faction profiles](#combat-trade-and-faction-profiles).
-- **Map colors** follow the open page. Loss circles use the selected value or count and the color of the faction with the highest loss on that measure. Trade risk circles follow the panel's ranking, in the color of the main attacker. Invasions marks the target in the invading faction’s color. A solid outline means attacking, a dotted one withdrawing and a dashed one preparing. Preparations appear once they have ships in position or enough assigned. Select a faction to see all of its plans. The bridge supplies no fleet routes. All follow the selected time range except Invasions.
-- **Relations** shows the worse of the two diplomatic views. Hover over a hexagon to trace both factions and read their individual views. Click or tap to pin the pair, then select it again to release it. Keyboard users can move with the arrow keys, pin with Enter and clear with Escape. Select a faction code under the chart to label its partners and opponents. Select the same code again for the overview. This leaves the news channel unchanged.
-- **War footing** compares losses with each enemy. Choose a faction under the chart before or after switching to War footing, or open a story about a fight. The faction's losses run to the left and its enemy's to the right, on one scale. Hover for exact figures and the worst sectors. Incomplete valuations suppress the verdict. A shorter history shows the time of the first recorded loss. Select an enemy to switch to its view, or the same code again to return to relations. Without a faction it lists the biggest wars. The side with the heavier losses is on the left, as on the Wars page.
-- **Hide relations** folds away the relations and your situation, which leaves more room for the map. The browser remembers it.
+- **Sections:** **News**, **Combat**, **Economy**, **My Empire** and **Full map** at the top cover everything. On a phone they are at the bottom. Combat and Economy have a row of pages, and some pages have several views on the right. The time range applies to all of them. The faction and sector that narrow a page appear as filters above it. Select one to remove it, or **Clear all**. After you follow a link to another page, a link such as **Back to Fleets** returns to where you were, with the same filters and scroll position.
+- **Lists and details:** every page has a list on the left. Select a row to see its details and its place on the map beside it. On a phone, the details open below the row. When space is short, a list drops its less important columns first. See [Combat, Economy and faction profiles](#combat-economy-and-faction-profiles).
+- **Map colors** follow the open page. Loss circles use the selected value or count and the color of the faction with the highest loss on that measure. Trade risk circles follow the list's ranking, in the color of the main attacker. Invasions marks the target in the invading faction’s color. A solid outline means attacking, a dotted one withdrawing and a dashed one preparing. Preparations appear once they have ships in position or enough assigned. Select a faction to see all of its plans. The bridge supplies no fleet routes. All follow the selected time range except Invasions.
+- **Relations** shows the worse of the two diplomatic views. Hover over a hexagon to trace both factions and read their individual views. Click or tap to pin the pair, then select it again to release it. Keyboard users can move with the arrow keys, pin with Enter and clear with Escape. Select a faction to label its partners and opponents. The details compare what the two sides lost to each other and list the biggest wars. Incomplete valuations suppress the verdict.
+- **Bigger map** gives the map most of the window. Select it again to return.
 - **The round i button** beside a title explains how the figures on that page work.
 - **Affects you:** green text marks stories in sectors where you have ships or stations, where you are, one jump away, or that involve you. These rank higher on the front page.
 - **Related reports:** up to three earlier stories. The same battle comes first, then the same factions in the same sector.
 - **Earlier attempts:** from its third attack on a sector, a faction gets one running story. The earlier attempts are listed below the latest one.
 
-**Hide intelligence** under the map hides the Invasions panel, the plans on both maps and stories about them. The browser remembers the choice. The plans come from the faction logic, so they reveal things a pilot could not see. Battle stories that use fleet surveys go back to a plain report of the losses.
+**Hide intelligence** under the map hides the Invasions page, the plans on both maps and stories about them. The browser remembers the choice. The plans come from the faction logic, so they reveal things a pilot could not see. Battle stories that use fleet surveys go back to a plain report of the losses.
 
 ### Resizing and small windows
 
-Drag the line between two sections to resize them: the news column, the lead story and the list below it, the map and the section under it, your situation, the report lists in the side panels, and the details beside the full map. Each line has a short grip in its middle. Double-click a line to return to the automatic size. With the keyboard, tab to a line, move it with the arrow keys and reset it with Enter. The browser remembers the sizes, and keeps separate ones for a wide window, a narrow window and a phone on its side.
+Drag the line between two sections to resize them: the list and its details, the lead story and the stories below it, the map and the section under it, **You** and **Latest**, and the details beside the full map. Each line has a short grip in its middle. Double-click a line to return to the automatic size. With the keyboard, tab to a line, move it with the arrow keys and reset it with Enter. The browser remembers the sizes, and keeps separate ones for a wide window, a narrow window and a phone on its side.
 
 GalNet News rearranges itself when space runs out:
 
 - **Wide windows** always fit the page to the window. Each section scrolls on its own.
-- **900 pixels or narrower:** one column. The first screen holds the tabs, the story and the list. Tall windows also fit the map.
-- **Short or narrow news columns** shrink the headline and the text, so that the list keeps its place. In very narrow ones a green time replaces the note about a story near you.
-- **A phone on its side** puts the story beside the list.
+- **900 pixels or narrower:** one column that scrolls, with the sections in a bar at the bottom.
+- **Narrow lists** turn each row into a card with its name, main figure, bar and a short note.
+- **A phone on its side** moves the sections back to the top.
 
 ### Phones and tablets
 
@@ -64,12 +66,12 @@ Anyone on that network can then read your GalNet News pages, so leave it off on 
 
 ### Full map
 
-Select **Open full map** below the map to switch views in the same tab. The first visit opens the sector in focus. Use **GalNet News** in the map toolbar to return to the previous news view and filters, or **Read its reports in GalNet News** to see reports for the selected sector. A headline in the side column opens that story in GalNet News, with the sector as a filter. Reopening the map from the same context preserves its position and zoom. Only the active view polls for updates.
+Select **Full map** at the top to switch views in the same tab. The first visit opens the sector in focus. Select the section you came from to return to the previous page and filters, or **Read its reports** to see reports for the selected sector. A headline in the side column opens that story in GalNet News, with the sector as a filter. Reopening the map from the same context preserves its position and zoom. Only the active view polls for updates.
 
 The [/map](http://localhost:8474/map) bookmark, browser Back and Forward, and opening links in a separate tab with Ctrl+click still work.
 
 - **WASD** pans the full map. Hold two keys to move diagonally. Panning stops ship following and keeps the selection. Search accepts letters normally. With the map canvas focused, the arrow keys also move the view and **+** and **−** zoom.
-- **Zoomed out**, the map keeps highways, wharfs, shipyards, headquarters and your selected ship visible. Green dots mark sectors where you own something. Sectors under attack and those with the most reports show their names. Hover over a sector for its owner, plans and reports. Turn individual layers off in the bar below the map.
+- **Zoomed out**, the map keeps highways, wharfs, shipyards, headquarters and your selected ship visible. Green dots mark sectors where you own something. Sectors under attack and those with the most reports show their names. Hover over a sector for its owner, plans and reports. Turn individual layers off in the row above the map.
 - **Zoomed in**, one sector at a time shows local traffic and smaller stations. The selected sector takes priority while in view, followed by the sector closest to the center. Scroll or pinch to zoom, drag to move and double-click a sector to fill the view.
 - **The side column** lists your property, or describes the selected sector, ship or station. **Follow** keeps a ship in the middle. Search finds sectors, names and ID codes.
 
@@ -79,7 +81,7 @@ The map uses X4's own icons, with the same meaning as in the in-game map legend.
 
 [icons.mjs](icons.mjs) picks the icon. The bridge sends the one the game assigns, plus the product group of a factory and whether a station is a faction headquarters. Without that, the map looks up English ship, factory and station names in [iconnames.json](iconnames.json), then falls back to the size and role of a ship or the type of a station. A factory without a known product shows the general factory icon.
 
-Sector borders use X4's default faction colors. Contacts use blue for neutral or friendly objects, pink for enemies, red for hostiles, green for your property and pale green for the ship you are aboard. **Faction colors** switches other contacts to owner colors. **Reports** and **Invasions** are optional overlays. The button at the top left of the canvas hides or restores the side panel. The fine hex grid is decorative. GalNet News has sector and object visibility but no cell-by-cell exploration data.
+Sectors have the same faction colors as the rest of GalNet News, which can differ from those in the game. Contacts use blue for neutral or friendly objects, pink for enemies, red for hostiles, green for your property and pale green for the ship you are aboard. **Faction colors** switches other contacts to owner colors. **Reports** and **Invasions** are optional overlays. The button at the top left of the canvas hides or restores the side panel. The fine hex grid is decorative. GalNet News has sector and object visibility but no cell-by-cell exploration data.
 
 The pilot-seat ID takes priority. As a passenger, you can still see **You are aboard** when GalNet News reports the same sector and exactly one ship within 2 km of your position matches the reported name. The distance allows for movement between readings. Missing or incomplete ship surveys, ambiguous matches and nearby stations with the same name leave the player dot in place. The map checks each update independently.
 
@@ -89,19 +91,22 @@ Live objects need GalNet News 1.13. Its script [galnet_map.xml](../mods/galnet_b
 
 Ship surveys start about every five game seconds and can run longer in busy areas. The script formats up to 30 ships and 24 stations or deployables per 100 ms pass. The page polls every five seconds during normal use and every 30 seconds in the background. Pausing the game stops survey aging. The map hides ship readings older than 15 game seconds and station and discovery readings older than 90. An interrupted feed or a new game session clears tracking. A survey and the page refresh can each contribute to display lag.
 
-### Combat, Trade and faction profiles
+### Combat, Economy and faction profiles
 
 | Tab | Page | Shows |
 | --- | --- | --- |
-| Combat | Strength | Combat ships of each faction, and how far shipyard deliveries make up for losses |
-| | Wars | Both sides of each conflict, on several measures |
+| Combat | Wars | Both sides of each conflict, on several measures |
+| | Fleets | Combat ships of each faction, and how far shipyard deliveries make up for losses |
 | | Territory | Sectors that changed hands and sectors held |
-| | Losses, Invasions | The panels described below |
-| Trade | Economies | Station shortages, trade fleets and ships built by faction |
-| | Opportunities | Open station shortages worth at least 100,000 Cr |
-| | Trade risk, My Empire | The panels described below |
+| | Relations | Who is allied with whom, and who is hostile |
+| | Invasions, Losses | The pages described below |
+| Economy | Wares | What stations are missing, by ware, station or faction. The faction view also shows trade fleets and ships built |
+| | Factories | Factory activity and raw material use by faction |
+| | Trade balance | Goods sold and bought between factions |
+| | Trade risk | The page described below |
+| My Empire | | Your property and what threatens it, described below |
 
-**A faction profile** collects everything about one faction. Open it from **Factions**, any faction row, the names under a story, **Profile** beside a selected faction or the owner of a sector on the full map. Its four figures open the sections that explain them, and each section links to the full page with that faction selected. The faction bar still filters the news. The bridge reads relations between nine major factions only, so the profile of a smaller faction says which parts are not available.
+**A faction profile** collects everything about one faction. Open it from the list of all factions, the details of any faction, the names under a story, **Faction profile** beside a selected faction or the owner of a sector on the full map. Its four figures open the sections that explain them, and each section links to the full page with that faction selected. The faction bar still filters the news. The bridge reads relations between nine major factions only, so the profile of a smaller faction says which parts are not available.
 
 Profiles include construction reports for the owner even when it has no news channel. Selecting a sector outside the bundled map still opens its reports. Nearby suggestions require known coordinates.
 
@@ -116,40 +121,61 @@ These terms have fixed meanings:
 The figures have limits:
 
 - Fleet counts are estimates from a survey that takes a few minutes. The page shows when it ran. A survey expires after one game hour, and the page then says when the last one ran. Ships that moved meanwhile can be missed or counted twice. From this version on, the count includes ships docked in carriers and stations. The page says which kind of count it shows and never compares the two. A change since an earlier survey appears only when it is larger than 3% and five ships.
-- The Wars page compares territory, stations, capital warships, combat losses and replacements. Incomplete valuations prevent a lead on the affected measure. The bars show what each side lost, so the longer one is the losing side. The faction you follow is on the left, otherwise the side with the heavier losses. Map circles show the value lost in each sector, by all the wars listed. Replacement bars mark 100% and end at 150%. Profile links open conflicts even outside the top 20. The map and sector filter cover every recorded sector, including those beyond the five listed in the detail.
+- The Wars page compares territory, stations, capital warships, combat losses and replacements. Incomplete valuations prevent a lead on the affected measure. The bars show what each side destroyed, so more of a color means that this side did better. The faction you follow is on the left, otherwise the side that is ahead on more measures. Map circles show the value destroyed in each sector, by the open war or by all of them, in the color of the side that destroyed more. Replacement bars mark 100% and end at 150%. Profile links open conflicts even outside the first 15. The map and sector filter cover every recorded sector, including those beyond the eight listed in the details.
 - Lines show how combat ships and shortages changed during the selected time range. They start at zero. The small ones have no shared scale, so compare the numbers beside them. In a profile, point at the line or use the arrow keys to read a value. A gap means that a reading is missing, for example after a reload.
 - The line for combat ships uses only surveys that counted docked ships in every sector. It needs two hours of them, so it does not appear for the one-hour range or with an older bridge. The line for shortages covers all stations that a faction operates and starts when this version of the companion first runs.
-- On Economies the faction filter applies to each station's operator, including stations in another faction's territory. The list, map and sector totals follow the same filter.
-- Opportunities use average prices and the quantities that stations are missing. GalNet News does not read buy offers, so check the real price first. Stations of factions that attack you on sight are left out, as far as the last save shows your standings.
-- Search Opportunities by ware, or open **Filters** to narrow it by operator, sector, value, amount and risk. The number in brackets shows how many shortages each choice would leave. **No riskier than average** keeps places without a rating.
-- On Opportunities, a **?** in a circle marks a sector with too few losses on record for a risk rating. It does not mean that the sector is safe.
-- GalNet News does not read what stations produce or use.
+- On the Economy pages the faction filter follows the station operator, including stations in another faction's territory. The factory summary always covers all factions. Gaps in shortage charts mean a complete reading was unavailable, often while the first station survey after a reload was still running.
+- Shortages use average prices and the quantities that stations are missing. GalNet News does not read buy offers, so check the real price first. Stations of factions that attack you on sight are left out, as far as the last save shows your standings.
+- On **Wares**, search by ware, or open **Filters** to narrow the list by operator, sector, value, amount and risk. The number in brackets shows how many shortages each choice would leave. **No riskier than average** keeps places without a rating.
+- **Not rated** marks a sector with too few losses on record for a risk rating. It does not mean that the sector is safe.
 
-**Hide intelligence** also covers these pages. It replaces fleet sizes with rough figures and hides their lines, fleet positions, production, replacements and planned invasions. Economies ranks by shortages while intelligence is hidden and restores your chosen ranking when you show it again.
+### Reading an economy
 
-The calculations are in [strategy.py](strategy.py), the pages in [pages.mjs](pages.mjs) the profile in [profile.mjs](profile.mjs) and the lines in [trend.mjs](trend.mjs). They use the histories of the current save, so loading an older save drops what happened after it. The companion only works them out while one of these pages is open. A page asks with `&page=strength`, `wars`, `territory`, `economies`, `supply` or `factions` after the channel, or with `&page=profile&faction=` and a faction ID. The snapshot then has a `strategy` part. `fleetTrend` and `shortTrend` in it hold a list of `times` and, for each faction, one value per time or `null`.
+**Economy > Factories** lists factions from most production lines to fewest. Use **Sort** to rank them by the number running, needing inputs, full, paused or in other states. Select **Total lines** to return to the default order.
 
-### Losses panel
+The top bar covers all production lines. Each faction bar uses the largest faction's line count as its scale, so a faction with half as many lines gets half the length. The colors show running lines, lines waiting for inputs, full output storage, manual pauses and other states. Each production module counts once, including scrap recyclers that alternate between products. The timestamp distinguishes a reading from the loaded save from a complete in-game survey.
 
-Select **Combat > Losses** to replace the news column with the destruction ledger. Choose **Value** for estimated credits or **Count** for ships and stations. Bars show the top three sectors, attackers or classes for each faction and combine the rest as **Other**. Expand a faction to see the full breakdown. Hover for exact figures. Select a sector on the map or in an expanded row to focus the panel. Select the same sector again to clear it.
+Select a faction to see its biggest problem, the input linked to the most waiting lines. Choose another one under **Next in line** to compare. Each bar shows a product's share of those lines. During play GalNet News matches shortages at the station to ingredients used by waiting lines. A line may appear under several inputs, and the survey cannot tell which one stopped it. **Stations short of it** opens **Wares** filtered to that operator and ware. A station may already have a delivery on the way or fall below the value threshold.
 
-**Exchange** compares losses on the left with confirmed destruction on the right, on the same scale. Factions with kills and no losses appear too. Rows are ordered by combined activity. Expand one to see its balance. Missing prices suppress the credit balance. The map and headline totals always describe losses suffered by the selected faction or all factions. Unknown attackers and friendly fire within a faction earn no kills.
+**Raw materials** compares Energy Cells per game hour, solid cargo (Ore, Silicon and Ice) and gas (Hydrogen, Helium and Methane). Solids and gases use cubic metres per game hour. Each column has its own scale. Select a column to sort, then a faction for individual quantities in units per hour and Energy Cells produced. Recycling uses Energy Cells and Scrap Metal. Operators such as the Riptide Rakers can use large amounts of energy without consuming ore or gas. Their Scrap Metal use appears separately, in units per game hour. Older surveys did not measure it. The rates exclude mining, trade and individual construction orders, including raw materials used directly by Xenon shipyards.
+
+**Wares** ranks stock gaps at average prices, beside the factory lines that make each ware and the input most of them wait for. Select a ware to see who needs it and who makes it. **By station** lists single stations short of at least 100,000 Cr and leaves out those of factions that attack you.
+
+**Trade balance** estimates the value of sales minus purchases at average ware prices. Factions with the largest combined trade appear first. Bars show the net difference, with deficits to the left and surpluses to the right. Hover over a row for unrounded estimates. Select a faction to see purchases from each partner on the left and sales to them on the right. The figures refresh once per game minute. The page shows the first recorded delivery and the latest update, and flags any known interruptions.
+
+GalNet News multiplies the quantity delivered by the ware's average price from the base game and official expansions. The same calculation applies to earlier recorded deliveries and to orders where no credits changed hands. The figures measure goods moved between factions. Actual payments and profits can differ. The page counts deliveries excluded because the ware has no known average price, for example a ware added by another mod.
+
+Each completed order counts once for the seller and buyer. A hauler buying from one faction and selling to another makes two transactions. Internal transfers, ware exchanges and ship purchases are omitted. **Hide intelligence** hides these balances.
+
+**Latest survey** shows a recent reading. **Period average** uses two complete periods of the selected length and weights each sample by game time. For a two-hour view this needs four hours of comparable history. Skipped sites, changed station counts and gaps interrupt comparisons. A dash means there is no reading. A measured zero means no use at the time of the survey.
+
+**By faction** ranks factions by shortfall, trade fleet or ships built. Map circles show the value of station stock gaps after incoming deliveries. Selecting a sector on the map shows its shortages.
+
+**Hide intelligence** also covers these pages. It replaces fleet sizes with rough figures and hides their lines, fleet positions, production, replacements and planned invasions. **By faction** ranks by shortages while intelligence is hidden and restores your chosen ranking when you show it again.
+
+The calculations are in [strategy.py](strategy.py), the pages in [pages.mjs](pages.mjs) and [industry.mjs](industry.mjs), their lists and details in [table.mjs](table.mjs), the profile in [profile.mjs](profile.mjs) and the lines in [trend.mjs](trend.mjs). They use the histories of the current save, so loading an older save drops what happened after it. The companion only works them out while one of these pages is open. A page asks with `&page=strength`, `wars`, `territory`, `economies`, `supply`, `balance` or `factions` after the channel, or with `&page=profile&faction=` and a faction ID. The snapshot then has a `strategy` part. `fleetTrend` and `shortTrend` in it hold a list of `times` and, for each faction, one value per time or `null`.
+
+### Losses
+
+Select **Combat > Losses** for the destruction ledger. Choose **Value** for estimated credits or **Count** for ships and stations. Bars show the top three sectors, attackers or classes for each faction and combine the rest. Select a faction to see the full breakdown. Hover for exact figures. Select a sector on the map or in the details to narrow the page to it. Select the same sector again to clear it.
+
+**Lost and destroyed** compares losses on the left with confirmed destruction on the right, on the same scale. Factions with kills and no losses appear too. Rows are ordered by combined activity. Missing prices suppress the credit balance. The map and headline totals always describe losses suffered by the selected faction or all factions. Unknown attackers and friendly fire within a faction earn no kills.
 
 The military and civilian counts use the ship's purpose or known model. Unclassified ships appear separately. The costliest ship is the highest known individual ship valuation. **Most contested** selects the named sector with the most recorded losses to identified opponents, breaking ties by credit value. Select its name to inspect that sector.
 
 The ledger includes unreported skirmishes, unpriced assets and unidentified attackers. A missing valuation contributes to the count and makes the displayed credit total a lower bound. The map omits losses with no known location. The first recorded loss is shown when it falls inside the selected interval. Gaps in observation can still occur.
 
-The five highest-value battle, loss and war reports open in **Reports**. Use **Back to Losses** (or **Back to Trade risk** from that panel) to restore the filters, chart and scroll position. Ranking uses the estimated value destroyed in each published report, limited to the selected faction and sector when applicable. A report published during the window can include earlier fighting. When a war report accounts for all the losses of a local dispatch, only the war takes a ranking slot. A separate dispatch about other participants remains available in Reports. The chart counts each ledger entry once independently of the story list.
+The five highest-value battle, loss and war reports open in **News**. Use **Back to Losses** (or **Back to Trade risk** from that page) to restore the filters, chart and scroll position. Ranking uses the estimated value destroyed in each published report, limited to the selected faction and sector when applicable. A report published during the window can include earlier fighting. When a war report accounts for all the losses of a local dispatch, only the war takes a ranking slot. A separate dispatch about other participants remains available in Reports. The chart counts each ledger entry once independently of the story list.
 
-### Trade risk panel
+### Trade risk
 
-Select **Trade > Trade risk** to see where civilian ships are being destroyed. These are ships with a trading, mining, construction or salvage role. Losses of raiding factions such as the Xenon, and losses without a known attacker, are left out. A faction channel filters by the owner of the lost ship. Select a sector in the list or on the map to focus the panel, and again to clear it.
+Select **Economy > Trade risk** to see where civilian ships are being destroyed. These are ships with a trading, mining, construction or salvage role. Losses of raiding factions such as the Xenon, and losses without a known attacker, are left out. A faction channel filters by the owner of the lost ship. Select a sector on the map to narrow the page to it, and again to clear it.
 
 **By risk** compares sectors by losses per ship present, because a busy sector can lose more ships and still be safer. 1× is the average for all civilian ships in the galaxy. The ship counts come from the 1.11 fleet census. Each survey stands for the time until the next one, up to ten minutes, and only losses within surveyed time count toward a rating. Each sector starts with ten ship-hours at the average rate, so one unlucky loss in an empty sector does not top the list. A rating needs 15 minutes of surveys and two losses in that sector. Ratings always cover all civilian ships, even on a faction channel. They describe recent losses and do not predict an attack. **By losses** ranks by the number of ships lost.
 
 The header shows traffic minutes covered out of the selected period. Loss totals can include earlier events or gaps without fleet readings. Only the sampled intervals contribute to ratings.
 
-**Trade > My Empire** focuses the list, local trade warnings and map on your property, current location and personal incidents across all faction channels. Select a sector to narrow the headline, loss records and warnings to that sector. Select it again to return. Marker area reflects recorded holdings with a minimum size for incident locations. The headline counts your confirmed ship and station losses and their estimated value. Unknown prices make this a lower bound. Other factions' civilian losses have their own line.
+**My Empire** shows your property, current location and personal incidents, whichever faction is selected. Sectors that need a look come first. Select one for its hits, losses and trade warnings. Marker area reflects recorded holdings with a minimum size for incident locations. The headline counts your confirmed ship and station losses and their estimated value. Unknown prices make this a lower bound. Other factions' civilian losses have their own line.
 
 | Marker | Evidence |
 | --- | --- |
@@ -179,7 +205,7 @@ The map uses names and positions from the unpacked game files. After a game upda
 
 The logo files are in [design/logo](../design/logo), including `galnet.ico` for Windows. Run `python tools/build_logo.py` to redraw them and [favicon.svg](favicon.svg). The same command generates the [news](galnet-news.svg) and [map](galnet-map.svg) header logos.
 
-### Invasions panel
+### Invasions
 
 Select **Combat > Invasions**. The code is in [invasions.py](invasions.py) and [invasions.mjs](invasions.mjs). Phases need Bridge 1.09. Strength and warship counts need 1.11.
 
@@ -188,9 +214,9 @@ X4 checks launch strength after at least ten minutes of preparation. Staging or 
 - **Operations** lists attacks first, then plans by strength in position against the minimum. Strength is X4's own score for a force, not a number of ships. Lighter bars show additional assigned strength, which can include reconnaissance. A hit or destruction between the attacker and a known defender in the last two game minutes indicates fighting. A builder sighting alone cannot confirm construction. Double rings show assaults, dashes show preparations and dots show withdrawals.
 - **Fronts** groups plans by rivalry, with recorded losses between the two sides in the selected time range.
 - **Forces** compares the strength each faction has assigned to attack and to defend against specific invasions. It also shows larger warships outside the faction's own space and its thinnest sector under threat. Ships on patrol or without orders count in neither bar, because the bridge does not separate them.
-- **Record** groups all observed launches in the last 24 game hours by attacker and sector. Expand a campaign to see attempts, outcomes, control changes and cumulative losses. The span runs from the first launch to the last outcome or the present. Filters include the holder at launch and assigned defenders. A transfer after withdrawal is shown separately and cannot reverse the outcome. Concurrent operations can overlap, so avoid summing across campaigns.
+- **Record** groups all observed launches in the last 24 game hours by attacker and sector. Select a campaign to see attempts, outcomes, control changes and cumulative losses. The span runs from the first launch to the last outcome or the present. Filters include the holder at launch and assigned defenders. A transfer after withdrawal is shown separately and cannot reverse the outcome. Concurrent operations can overlap, so avoid summing across campaigns.
 
-Select a sector for a timeline and a comparison of assigned strength, observed warships by size and recorded losses. Select it again to return to the previous tab. Linked reports inside a larger story open automatically. Assigned strength is X4's rating. Local hull counts include visitors from participating factions. Defenders include the holder and assigned allies. Losses cover the sector during the assault and can include third-party action. The attacker's kills can therefore differ from defender losses.
+Select a sector for a timeline and a comparison of assigned strength, observed warships by size and recorded losses. Select it again to return to the previous view. Linked reports inside a larger story open automatically. Assigned strength is X4's rating. Local hull counts include visitors from participating factions. Defenders include the holder and assigned allies. Losses cover the sector during the assault and can include third-party action. The attacker's kills can therefore differ from defender losses.
 
 A deadline needs an observed start, so attacks already under way at the first reading show none. X4 can drop a weak plan and start it again between two readings, so a preparation deadline disappears once it passes. The `invasion_log` table records each change of phase and follows loaded saves.
 
@@ -224,7 +250,7 @@ The Mission Director feed works with autosaves disabled and `--no-history`. Each
 | Battle | Weapon hits between different owners on at least five distinct targets within two minutes. A qualifying loss report covers the same engagement. The value of targets hit measures exposure only and does not raise its importance. |
 | Trade warning | At least three trading or mining ships lost within an hour, whatever their value. Losses of raiding factions such as the Xenon do not count. One article follows the sector. |
 | War report | One faction lost at least 40,000,000 Cr and five ships to another within two hours, at least three times what it destroyed, in more than one sector. GalNet News can start one new report every five minutes. Further confirmed losses update the same faction pair’s report at the next completed minute, even when the balance reverses. |
-| Shortage | An uncovered gap worth at least 1,000,000 Cr across two stations or at one station observed at least a minute apart. A new or spreading gap makes the news from 2,000,000 Cr in one sector or 5,000,000 Cr across several, or at any size if it affects you. The Trade pages show the smaller ones too. Regional changes and recoveries are evaluated separately. |
+| Shortage | An uncovered gap worth at least 1,000,000 Cr across two stations or at one station observed at least a minute apart. A new or spreading gap makes the news from 2,000,000 Cr in one sector or 5,000,000 Cr across several, or at any size if it affects you. The Economy pages show the smaller ones too. Regional changes and recoveries are evaluated separately. |
 
 An engagement starts with an observed hit or loss. Ordinary reports wait for **five game minutes of quiet** or **30 game minutes of continued activity**. A station, a confirmed L or XL ship, an individual loss worth at least 20M Cr or another 50M Cr in cumulative losses triggers an early report at the next game minute. In a named sector, **20 ships lost** or **five enemy ships destroyed by your forces** also trigger a major report, even without prices. Further alerts require another 20 ships, another five player kills or a separate escalation. Hits alone never count as kills.
 
@@ -254,7 +280,11 @@ These reports need Bridge 1.09. The reasons for defences and withdrawals need 1.
 
 ### Contested sectors
 
-One article follows the struggle for a sector: changes of owner, invasions, defences, new, captured and destroyed stations, and ship losses between the factions involved. The newest development leads, followed by the earlier events in order. The individual reports open underneath. Fights that involve anyone else stay separate. The bar shows who held the sector and for how long.
+One article follows the struggle for a sector. It highlights changes of control, repeated withdrawals, station losses and sudden bursts of fighting. The ownership bar appears when control changes. Individual reports open underneath.
+
+The ship table counts confirmed losses between the factions involved during the period above the headline. Fights involving other factions can have separate reports. Bar length compares the number of ships lost. Values cover ships only. Ships with an unknown role appear separately, and a ≥ sign marks a lower bound when some ships have no price. Open **Which ships were lost?** for the models.
+
+Expand the assaults for the orders and outcomes in this report. A longer campaign may include earlier attempts outside the displayed period. Where available, the survey shows warships present shortly before the order, the highest observed count for the attacking faction and the latest reading during the attack. Ships can enter and leave between readings. These counts cannot tell us how many ships took part or survived.
 
 The story stays open while the sector is unclaimed or under attack. Otherwise an hour without a new event ends it, and the next event starts a new story.
 
@@ -262,7 +292,7 @@ The story stays open while the sector is unclaimed or under attack. Otherwise an
 
 With intelligence hidden, the same article is written from public events only. If those do not make a story, the individual reports return.
 
-Ship roles, sizes and types, what each ware is used for and which sectors are adjacent come from [gamedata.json](gamedata.json). After a game update, rebuild it with `python tools/build_newsroom_data.py`.
+Ship roles, sizes and types, ware uses and average prices, and sector connections come from [gamedata.json](gamedata.json). After a game update, rebuild it with `python tools/build_newsroom_data.py`.
 
 ### Economic reporting
 
@@ -276,9 +306,11 @@ Bridge 1.04 calculates `uncovered = max(0, target - current - incoming)` for eac
 
 The SQLite `events.after_value` JSON for `kind='shortage'` includes `target`, `current`, `incoming`, `uncovered` in units, `unitPrice` in Cr and `credits` for the remaining gap. Covered readings remain available under the usual retention limits. Repeated identical readings within 30 game seconds are skipped. Later repeats refresh `stock_latest` and are compacted at the minute boundary. Regional samples in `economic_history` preserve the stock totals for each region and ware. The original article's `facts` retain the three stock totals, uncovered units and estimated credits for the affected stations. These totals also go to the optional AI editor.
 
+New shortage reports keep the readings behind the eight largest gaps in `facts.stationReadings`. When more sites contribute, `facts.remainingStations` holds their combined figures. These snapshots use the same observations as the regional totals and stay with the report after the raw events expire. Use the exact unit counts for comparisons. Displayed values are rounded independently.
+
 Bridges 1.02 and 1.03 report sector names even for undiscovered sectors and value shortfalls before incoming deliveries. Older records have no delivery breakdown. Bridge 1.01 supplies no prices, so an unpriced shortage needs four stations. Its ambiguous “Unknown Sector” readings cannot establish a local battle or shortage. Confirmed losses there are grouped separately and require a single qualifying asset.
 
-X4 supplies the object's current value including units and upgrades. GalNet News divides it by `1Cr` and uses whole credits. It prefers the last positive value observed during an attack within five minutes for the same object code, type and owner, then falls back to the value at destruction. This estimates destroyed assets. Actual rebuild costs may differ. Unpriced assets contribute no credits and are identified in the report. The ship and player thresholds apply independently of price. To change the credit minimum, start the companion with e.g. `python galnet/server.py --loss-credits 10000000`.
+X4 supplies the object's current value including units and upgrades. GalNet News divides it by `1Cr` and uses whole credits. It uses the highest value observed during the attack for the same object code, type and owner, because X4 lowers the value with every module, turret or engine lost. Hits more than five minutes apart count as separate attacks. Without an earlier hit, it uses the value at destruction. Losses saved by older versions are corrected when their hits are still on record. This estimates destroyed assets. Actual rebuild costs may differ. Unpriced assets contribute no credits and are identified in the report. The ship and player thresholds apply independently of price. To change the credit minimum, start the companion with e.g. `python galnet/server.py --loss-credits 10000000`.
 
 Each 100 ms survey step discovers ships and stations in one sector or checks up to two stations. The script reads production, workforce and building insufficiencies plus production shortages below 10% of target stock. It forwards one attack per target per survey pass and tracks destruction separately. Both name the true owner of each ship, even under cover. It excludes drones, deployables, despawns, scrapping and losses triggered by a destroyed parent. Collisions and self-destruction can count toward asset losses. A hit alone never counts as a loss. Sector grouping can combine separate skirmishes in the same area.
 
@@ -331,8 +363,9 @@ Records never expire by real time, so a save still has its history after a long 
 | Hourly regional snapshots | 7 game days per run | 150,000 shared with five-minute |
 | Shortages by station operator every five minutes in `operator_history` | 24 game hours per run | 6,000 |
 | Completed invasion sector counts in `invasion_survey` | 24 game hours per run | 4,096 |
-| Fleet census every five minutes and invasion forces every minute, when available | 24 game hours per run | 6,000 combined |
+| Fleet census, invasion forces, resource surveys and the latest factory snapshot per run | 24 game hours per run | 6,000 combined |
 | Ship launches | 7 game days per run | 150,000 |
+| Inter-faction ware deliveries in `trade_sale` and interruptions in `trade_gap` | 24 game hours per run | 150,000 deliveries and 6,000 interruptions |
 | Articles with original text, facts and optional rewrite. The active session's last eight game hours are kept first, then the reports of the 50 latest saves | None | 4,096 |
 | Saved editions containing links to retained articles, with the state of fights, wars and shortage topics | None | 500 |
 | Open station needs of a save | None | 100 saves |
@@ -342,15 +375,71 @@ Pruning runs at startup and hourly. Game-time windows advance with the simulatio
 
 ## Optional AI editor
 
-The default server runs procedurally. To enable automatic editing of new articles, run Ollama locally with a downloaded model and restart the companion with its exact local model name.
+**AI editing is off by default.** GalNet News writes reports locally and needs no account. If you opt in, Claude Code or Codex CLI can research and rewrite the lead article and up to five other eligible stories on the default front page. Other reports keep their original wording. You can always choose **Read original** on an edited article.
+
+### Before you turn it on
+
+The selected command-line app sends game evidence to its provider under your account. This can include names you chose, faction intelligence, prior coverage and game history. The editor can use four read-only tools to look up losses, trace a timeline, inspect surveys and query selected data from the active save's live GalNet history. **Hide intelligence** controls what you see on the page. It does not turn off this research.
+
+GalNet requests one story at a time per worker, with up to two workers. Requests can continue in the background while you play, even with the browser closed. Your provider's usage limits or charges apply. GalNet has no daily spending limit. If you want to keep all game data on this PC, leave the editor off or use a local model with Ollama.
+
+### Connect Claude Code or Codex CLI
+
+1. Start X4 with GalNet News once, then exit X4. This creates the settings folder.
+2. Install **one** of the command-line apps for the Windows account that runs X4. Follow the provider's Windows instructions, then open PowerShell and sign in. GalNet launches the Windows executable directly. A desktop chat or an installation only inside WSL is insufficient.
+
+   | Editor | Install | Check | Sign in |
+   | --- | --- | --- | --- |
+   | Claude Code | [Anthropic's quickstart](https://code.claude.com/docs/en/quickstart) | `claude --version` | `claude auth login` |
+   | Codex CLI | [OpenAI's setup guide](https://developers.openai.com/codex/cli/) | `codex --version` | `codex login` |
+
+   Claude Code uses Opus with low effort and requires access to that model. Codex uses the CLI's default model with low reasoning effort. GalNet does not need your API keys or a separate MCP installation.
+
+3. Run **one** of the following PowerShell commands with X4 closed. Each replaces the editor choice for your Windows account.
+
+   **Claude Code**
+
+   ```powershell
+   Set-Content -LiteralPath "$env:LOCALAPPDATA\GalNet\editor.txt" -Value 'claude' -Encoding ascii
+   ```
+
+   **Codex CLI**
+
+   ```powershell
+   Set-Content -LiteralPath "$env:LOCALAPPDATA\GalNet\editor.txt" -Value 'codex' -Encoding ascii
+   ```
+
+4. Start X4 and load a save. Open [GalNet News](http://localhost:8474/) and select **News → Front page**, **All** and **2h**. Look for the editor name and **Read original**. A report appears immediately in its original wording while the editor works. If the facts change, GalNet hides the old rewrite. Major changes qualify immediately. Smaller changes qualify once five game minutes have passed since the previous request, provided the story is still on the default front page. Unchanged stories do not use another request.
+
+### Turn it off
+
+With X4 closed, delete `editor.txt` or run this command, then start X4 again.
+
+```powershell
+Set-Content -LiteralPath "$env:LOCALAPPDATA\GalNet\editor.txt" -Value 'off' -Encoding ascii
+```
+
+This setting persists across mod updates. Source users can pass `--editor off`, `--editor claude` or `--editor codex` for a single session. If you use `--db`, place `editor.txt` beside that database.
+
+### If articles stay in their original wording
+
+- Open `%LOCALAPPDATA%\GalNet\companion.log`. The startup line shows `procedural`, `Claude Code · Opus` or `Codex CLI`. Look for `Editor scheduled`, `Research story=` and `Editor accepted`. A quiet save may have no new eligible stories.
+- Check that the file is named `editor.txt`, including the extension, and contains only the chosen name. Check your sign-in and update the CLI if it does not recognize an option. Check that you have access to the requested model and have usage left.
+- If the executable is missing or you have multiple versions, set the Windows **user environment variable** `GALNET_CLAUDE_EXE` or `GALNET_CODEX_EXE` to the full path of your installed `claude.exe` or `codex.exe`. Use the executable itself, without quotes or extra arguments. Restart Steam and X4 so they inherit the new setting.
+- Choose only one editor. Clear `GALNET_OLLAMA_MODEL` and omit `--model` before enabling a CLI. When both are configured, GalNet uses procedural news.
+- If a request fails or the article cannot be read, GalNet keeps the original. The editor can still make factual mistakes. Compare the original and **Figures and evidence** when a claim surprises you.
+
+### Use Ollama instead
+
+The separate [Ollama](https://ollama.com/) option rewords new articles using a single worker. It receives the original report, notes and supporting evidence. The front-page research tools are specific to the two CLI options above. To use Ollama, leave `editor.txt` set to `off`, download a local model, and set `GALNET_OLLAMA_MODEL` to its exact name before launching the companion. Clear that variable to stop using Ollama. Source users can also run the following command.
 
 ```powershell
 python galnet/server.py --model YOUR_LOCAL_MODEL_NAME
 ```
 
-Alternatively set `GALNET_OLLAMA_MODEL` before starting the server. The editor posts to `127.0.0.1:11434/api/chat`. Choose a local model to keep inference on this PC. One worker processes articles after publication. Stories marked **AI rewrite** have a **Read original** button. If the model is unavailable or returns an invalid response, the original stays visible. AI text can still misinterpret the evidence.
+The companion connects to Ollama at `127.0.0.1:11434/api/chat`. Choosing a cloud model there sends report data off your PC.
 
-The server selects the procedural draft, facts, faction names, up to five earlier original articles and twelve relevant territory or diplomacy observations from the same game session. It excludes navigation data, mission text, other sessions and prior AI prose. The model receives no database credentials, file access or SQL interface.
+For a standalone test with a separate database, combine `--db PATH` with `--no-live` to skip both live feeds and save imports. Using `--no-history` alone only skips the save imports.
 
 ## Companion startup
 
@@ -397,7 +486,20 @@ The frame cost adds up the native observation handlers since the preceding UI ti
 
 The per-call breakdown separates idle checks, faction reads, snapshot assembly and publication, incident handling, ownership and property surveys, faction plans, defences and relationship observations, and the map. Times measure elapsed work inside the native bridge. They exclude the Mission Director scans before a message reaches the bridge, X4 physics, rendering, and the external companion. These measurements cannot establish the game's frame rate or total mod overhead. The bridge retains bounded counters in memory and writes no per-frame history.
 
-Faction relations are read one faction per frame, at most every ten seconds. The bridge reads them for every snapshot while the game clock stands still, and at once after a sector changes hands.
+The bridge normally checks sector counts and relations every ten seconds, one faction per UI frame. Checks continue for the first minute after loading, even when paused, because X4 may still be counting sectors. After that, paused snapshots reuse the last complete set. The bridge checks all factions again when play resumes or a sector changes hands.
+
+### Measuring industry surveys
+
+The station survey checks up to 24 production modules per 100 ms game step. When X4 reports overflowing output, idle lines making that product count as full. The overflow report covers the whole station, so an idle sibling making the same product can share the label. Running lines, input waits and pauses keep their own states.
+
+Resources uses the same galaxy-wide station visits as Factories, including stations outside the player's map. Rate queries run for at most one station per UI frame, at least 20 ms apart in real time. A successful survey starts a four-game-minute interval before another can start. A pause suspends collection. Five game minutes without progress or a missing station message invalidates an incomplete survey. Turn off **Survey industrial resource use** to stop the rate queries. Factory states and shortages continue.
+
+In debug logs, `resourceSurvey.lastSites` and `gameSeconds` describe the last completed survey. During a survey, compare `received`, `counted`, `pending` and `skipped`. For a rejected survey, check `lastFailure` and the separate counters for invalid sites, station code mismatches, changes of operator and invalid rates.
+
+1. With debug logging on, load the same save at the same location and keep camera, simulation speed and open panels the same. Run for at least two full sweeps. Keep a copy of each `galnet_bridge.log` before restarting.
+2. Compare the previous build, this build with resource use off, and this build with it on. Repeat under SETA. Check that `collection.factoryTime` and, when enabled, `collection.resourceTime` advance in the snapshot. Check for missed or invalid rows. Compare a factory with the station overview in X4.
+3. Run `python tools/measure_industry.py before.log off.log on.log`. Compare native mean per frame, the highest p99 upper bound and peaks for resource polling and factory forwarding. The factory duration is elapsed game time for a sweep. Forwarding excludes the script work that collects the data. Compare frame times in X4 as well, especially around large complexes. Use separate runs to avoid mixing settings in one minute.
+4. The offline native test `bridge_test.exe --bench-resources` measures scheduling and message handling with simulated game calls. It cannot tell you how long the engine spends answering a query.
 
 ### Companion
 
@@ -420,10 +522,13 @@ After building, use the following checks. CMake ships with the Visual Studio C++
 ```powershell
 $cmake = ((Get-Content build/galnet/CMakeCache.txt | Select-String '^CMAKE_COMMAND:INTERNAL=').Line -split '=',2)[1]
 & $cmake --build build/galnet --config Release --target bridge_test launcher_test
+& ./build/galnet/Release/bridge_test.exe --bench-diplomacy
 python tools/test_galnet_launcher.py
 python -m unittest discover -s galnet
 node --test galnet/atlas.test.mjs galnet/feed.test.mjs galnet/risk.test.mjs galnet/invasions.test.mjs galnet/pages.test.mjs galnet/icons.test.mjs galnet/split.test.mjs
 ```
+
+The diplomacy check simulates a paused load with nine factions. Expect 54 faction reads during the first minute, zero extra reads during a later five-minute pause and nine on resume. To measure actual costs in X4, let the first minute pass, then compare the `diplomacy` count and peak in the debug log for a full minute paused and a full minute of play.
 
 To check combat headlines beyond the fixed story samples, run `python tools/replay_galnet_fights.py path/to/galnet.sqlite3` from the repository root. The command reads the archive in read-only mode. It replays each session in memory twice, once uninterrupted and once with a save and reload near the midpoint. It compares publication times, wording and loss totals and checks for headline changes without new losses.
 
@@ -437,6 +542,6 @@ The native tests use simulated game callbacks. Bridge tests use an isolated test
 
 To check priority surveys, watch for a transition into an assault. The sector card should show **Priority survey** followed by the count time, then switch to the next newer regular reading. Confirm that `collection.localTime` advances, `collection.fleetTime` continues on the regular cadence and neither collection error counter increases.
 
-For an in-game check, load a save and let the clock advance. Check that `/snapshot` reports `bridgeVersion` of `1.15` and that `owners` includes quiet and unclaimed sectors within the first few polls. Compare the keys against the named map sectors for the installed expansions. Verify that the combat and economy feed becomes active. Compare a qualifying battle or loss with the in-game map and check the reported faction, sector and approximate value before saving. Compare a station's current cargo, target and delivery reservations against the latest reading for the ware and check for a clear reading after a shortage ends. Look for `GalNetWatch` errors in `debuglog.txt` and repeat after a reload.
+For an in-game check, load a save and let the clock advance. Check that `/snapshot` reports `bridgeVersion` of `1.16` and that `owners` includes quiet and unclaimed sectors within the first few polls. Compare the keys against the named map sectors for the installed expansions. Verify that the combat and economy feed becomes active. Compare a qualifying battle or loss with the in-game map and check the reported faction, sector and approximate value before saving. Compare a station's current cargo, target and delivery reservations against the latest reading for the ware and check for a clear reading after a shortage ends. Look for `GalNetWatch` errors in `debuglog.txt` and repeat after a reload.
 
 For collection checks, verify that `collection.available` is true and the two gap counters stay at zero. Allow a full sector sweep for `fleetTime` and a full faction survey for `forceTime`. Compare a known small ship completion against `ship_launch`. Turn debug logging on and check that `performance` appears in the snapshot. Turn it off again and check that it disappears.

@@ -91,6 +91,37 @@ class TrendTests(unittest.TestCase):
         history = db.execute("SELECT period,bucket,sample FROM economic_history").fetchall()
         self.assertEqual({h[0] for h in history}, {300,3600})
         self.assertTrue(all(json.loads(h[2])["credits"]==16_000_000 for h in history))
+        self.assertEqual([(r["code"], r["time"]) for r in report["facts"]["stationReadings"]], [("A", 1), ("B", 1)])
+
+    def test_published_breakdown_survives_inventory_changes_and_reload(self):
+        yard = dict(stock(0, 0, "A", target=185222, current=1827, incoming=1393, price=209), stationName="Shipyard")
+        wharf = dict(stock(0, 0, "B", target=111572, current=31, price=209), stationName="Wharf")
+        self.send(10, yard, wharf, dict(stock(0, 0, "C"), flagged=False), stock(0, 0, "D", incoming=8000))
+        first, = self.send(60)
+        facts = first["facts"]
+        self.assertEqual([facts[k] for k in economy.FIELDS], [296794, 1858, 1393, 293543, 61350487])
+        rows = facts["stationReadings"]
+        self.assertEqual([r["stationName"] for r in rows], ["Shipyard", "Wharf"])
+        self.assertEqual([r["current"] for r in rows], [1827, 31])
+        self.assertNotIn("remainingStations", facts)
+        self.desk.remember_save(self.desk.run, "stock", 60)
+        self.send(70, dict(yard, current=6305), dict(wharf, current=920))
+        updated, = self.send(120)
+        self.assertEqual(updated["facts"]["stationReadings"], rows)
+        self.desk.observe(sample(60, session="reloaded"))
+        self.desk.restore_save(self.desk.run, "stock", 60)
+        restored, = (n for n in self.desk.edition()["news"] if n["tag"] == "Shortage")
+        self.assertEqual(restored["facts"]["stationReadings"], rows)
+
+    def test_large_report_keeps_top_eight_and_accounts_for_every_other_station(self):
+        self.send(5, *(stock(0, 0, str(i), current=100+i, incoming=2*i) for i in range(11)))
+        article, = self.send(60)
+        f = article["facts"]
+        readings, rest = f["stationReadings"], f["remainingStations"]
+        self.assertEqual([e["code"] for e in readings], list("01234567"))
+        self.assertEqual(rest["stations"], 3)
+        for field in economy.FIELDS:
+            self.assertEqual(f[field], sum(e[field] for e in readings) + rest[field])
 
     def test_explicit_clear_below_target_and_region_isolation(self):
         a = dict(stock(0,0,"A"), sectorOwner="terran", stationName="Depot")
@@ -102,4 +133,5 @@ class TrendTests(unittest.TestCase):
         self.send(90, dict(a,flagged=False),dict(b,flagged=False))
         end, = self.send(120)
         self.assertTrue(end["facts"]["recovered"])
+        self.assertNotIn("stationReadings", end["facts"])
         self.assertNotIn("Incoming orders",end["body"])

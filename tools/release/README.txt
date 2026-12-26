@@ -1,4 +1,4 @@
-GalNet News 1.15 for X4: Foundations 9.00
+GalNet News 1.16 for X4: Foundations 9.00
 
 GalNet News is a news service, tactical map and war room for X4. It runs in your web browser,
 on a second screen, a tablet or the Steam overlay.
@@ -35,9 +35,25 @@ uses it. Your saves still work without them.
 The folder %LOCALAPPDATA%\GalNet holds your news history. Keep it if you may come back to
 GalNet News. Deleting it cannot be undone.
 
-PRIVACY
-GalNet News does not connect to the internet. The page is only available on your own PC unless you
-turn on "Phone and tablet access" in X4.
+PRIVACY AND OPTIONAL AI EDITING
+GalNet News writes every report locally by default. The page is only available on your own PC
+unless you turn on "Phone and tablet access" in X4. No AI account or internet access is required.
+
+If you opt in, the chosen command-line app sends game evidence to its provider. This can include
+names you chose, intelligence and readings from your game history. Account usage limits or
+charges may apply. GalNet can request two stories at once, with no daily limit.
+
+1. Run GalNet News once, then close X4. Install ONE command-line app for your Windows account.
+   For Claude Code, see https://code.claude.com/docs/en/quickstart and run claude auth login
+   in PowerShell. Your account needs access to Opus.
+   For Codex CLI, see https://developers.openai.com/codex/cli/ and run codex login.
+2. In File Explorer, open %LOCALAPPDATA%\GalNet and create a plain text file called editor.txt.
+   Put just claude or codex on the first line. Never put a password or access key in this file.
+3. Start X4 and load a save. Open News > Front page with All and 2h selected. A finished
+   article shows the editor name and "Read original". The original stays available if editing fails.
+4. To switch off, close X4, replace the contents of editor.txt with off and restart X4.
+
+Setup and troubleshooting are in the GalNet News player guide on GitHub.
 
 HELP
 If the page does not open, check Protected UI Mode, the two folders above and your game build.

@@ -12,12 +12,15 @@
   <a href="#requirements">Requirements</a> ·
   <a href="#install">Install</a> ·
   <a href="galnet/README.md">Player guide</a> ·
+  <a href="galnet/README.md#optional-ai-editor">Optional AI editor</a> ·
   <a href="#troubleshooting">Troubleshooting</a>
 </p>
 
 GalNet News turns events in your [X4: Foundations](https://www.egosoft.com/games/x4/info_en.php) game into a live front page. Follow a battle from the first attack to the last retreat, see which sectors changed hands and find stations short of the wares in your hold.
 
 Open it in a browser on a second screen, a tablet or the Steam overlay. Your news history follows your saves. GalNet News reads the game without issuing orders or changing your save.
+
+Under **Economy**, **Wares** shows what stations are missing, who makes it and what those factories wait for. **Factories** compares the production lines of each faction and their use of energy, minerals, gases and scrap. **Trade balance** shows recorded sales and purchases between factions.
 
 ## Screenshots
 
@@ -33,7 +36,7 @@ Open it in a browser on a second screen, a tablet or the Steam overlay. Your new
 | [![Teladi Company profile showing its wars, shortages and 20 sectors highlighted in yellow](design/screenshots/profile.png)](design/screenshots/profile.png) | [![Full galaxy map with gate connections and sectors ranked by report count](design/screenshots/galaxy.png)](design/screenshots/galaxy.png) |
 | Pick a faction to follow its wars, economy, territory and latest reports. | Select a sector to read its reports. In a live game, zoom in to see ships and stations you can detect. |
 
-These screenshots come from a replay of one game session. The replay has no live ship positions. Select any image to see it full size.
+These screenshots show the earlier 1.15 layout in a replay of one game session. Version 1.16 reorganizes the pages and adds new economy views. The replay has no live ship positions. Select any image to see it full size.
 
 ## Requirements
 
@@ -50,7 +53,7 @@ DLCs are optional.
 
 ## Install
 
-1. Download `GalNet-1.15.zip` and `X4Native-900-634655-for-GalNet.zip` from the latest release. Skip the second file if you already have X4Native for build 634655.
+1. Download `GalNet-1.16.zip` and `X4Native-900-634655-for-GalNet.zip` from the latest release. Skip the second file if you already have X4Native for build 634655.
 2. Close X4.
 3. In Steam, right-click **X4: Foundations** and select **Manage > Browse local files**. Open the `extensions` folder. Create it if it does not exist.
 4. Extract both ZIP files into `extensions`. **Extract All** in Windows suggests a new folder named after the ZIP file. Remove that last part, so that the path ends with `extensions`. These two files must exist afterwards:
@@ -60,7 +63,7 @@ DLCs are optional.
    X4 Foundations\extensions\galnet_bridge\content.xml
    ```
 
-   If you see `extensions\GalNet-1.15\galnet_bridge` instead, move `galnet_bridge` up into `extensions`. X4 does not look any deeper.
+   If you see `extensions\GalNet-1.16\galnet_bridge` instead, move `galnet_bridge` up into `extensions`. X4 does not look any deeper.
 5. Start X4 and open **Settings > Extensions**. **X4Native** and **GalNet News** must be on. Set **Protected UI Mode** to **Off**. X4 warns you about this, because the setting protects your PC from harmful mods. X4Native cannot load with it, so turn it off only if you trust the mods you use.
 6. Quit X4, start it again and load a game.
 7. Open <http://localhost:8474/> in a browser on the same PC and bookmark it. In the Steam overlay, press Shift+Tab and use its web browser.
@@ -73,7 +76,7 @@ DLCs are optional.
 
 1. Is **Protected UI Mode** off, and did you restart X4 afterwards?
 2. Are both extensions on and in the right folders? See step 4 above.
-3. Does the game build match? Check the X4 start menu. GalNet News 1.15 and the supplied X4Native build target 9.00 build 634655.
+3. Does the game build match? Check the X4 start menu. GalNet News 1.16 and the supplied X4Native build target 9.00 build 634655.
 4. Did Windows or your antivirus block a file? See below.
 5. Is another program using port 8474? Set the Windows environment variable `GALNET_PORT` to another number, such as `8480`, restart Steam and X4, and use that number in the address.
 
@@ -117,9 +120,13 @@ The folder `%LOCALAPPDATA%\GalNet` holds your news history. Keep it if you may c
 
 ## Privacy
 
-GalNet News does not connect to the internet and collects nothing about you. It reads the running game and your X4 saves, and keeps its history in `%LOCALAPPDATA%\GalNet`. Only your own PC can open the page unless you turn on access for phones and tablets.
+GalNet News runs offline by default. It reads the running game and your X4 saves, and keeps its history in `%LOCALAPPDATA%\GalNet`. Only your own PC can open the page unless you turn on access for phones and tablets.
 
-GalNet News writes all reports by fixed rules. You can have an AI model that runs in [Ollama](https://ollama.com/) reword them. This is off by default. If you turn it on and choose a cloud model there, the text of the reports leaves your PC. [How to turn it on](galnet/README.md#optional-ai-editor)
+## Optional AI editor
+
+**Off by default.** GalNet writes every report locally. You can opt into Claude Code or Codex CLI for research and rewriting on the default front page. You can compare each edit with its original. A separate Ollama option supports local models.
+
+Enabling a hosted editor sends game evidence, including custom names and intelligence, to your provider. Requests use your account and may incur charges. [Connect Claude Code or Codex CLI, check that it works, or turn it off](galnet/README.md#optional-ai-editor).
 
 ## How it works
 

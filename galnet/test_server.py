@@ -16,6 +16,18 @@ import server
 
 
 class StartupTests(unittest.TestCase):
+    def test_replay_does_not_mix_in_the_running_game_or_import_saves(self):
+        def one_sample(app):
+            self.assertFalse(app.live)
+            self.assertIsNone(app.history)
+            app.service_actions()
+        with tempfile.TemporaryDirectory() as folder:
+            args = ["server.py", "--db", str(Path(folder) / "test.db"), "--no-live", "--port", "8496"]
+            with patch("sys.argv", args), patch.object(server, "snapshot") as live, \
+                    patch.object(server.Companion, "serve_forever", one_sample):
+                self.assertEqual(server.main(), 0)
+                live.assert_not_called()
+
     def test_bundled_app_finds_its_folder_without_localappdata(self):
         with patch.object(sys, "frozen", True, create=True):
             with patch.dict(os.environ, LOCALAPPDATA=r"C:\Users\Zoë Ø\AppData\Local"):
@@ -102,14 +114,16 @@ class ChannelTests(unittest.TestCase):
                 self.assertEqual(frame["ship"], "Scout")
                 self.assertEqual(frame["playerOrganization"], "Orion Logistics")
                 self.assertEqual(frame["sector"], "Heretic's End")
-                self.assertEqual(frame["factions"][0]["relations"]["xenon"], "W")
+                self.assertEqual(frame["factions"], [
+                    dict(id="argon", sectors=5, relations={"xenon": "W"}),
+                    dict(id="xenon", sectors=5, relations={"argon": "W"})])
                 self.assertEqual(frame["offers"], 2)
                 self.assertEqual(frame["mission"]["id"], str(2**64 - 1))
                 self.assertEqual(frame["mission"]["body"], 'Find the "ambassador".')
                 desk = server.Newsroom(":memory:")
                 self.addCleanup(desk.db.close)
                 samples = server.collect(frame, None)
-                self.assertEqual(len(samples), 12)
+                self.assertEqual(len(samples), 19)
                 self.assertTrue(desk.observe(frame, samples=samples))
                 self.assertEqual(server.collect(frame, desk.frame), [])
                 self.assertTrue(frame["watching"])
@@ -117,7 +131,7 @@ class ChannelTests(unittest.TestCase):
                 self.assertEqual(frame["incidents"][4]["sector"], "Tharka's Cascade XVII")
                 self.assertTrue(frame["controlEvents"])
                 self.assertTrue(frame["stockReadings"])
-                self.assertEqual(frame["bridgeVersion"], "1.15")
+                self.assertEqual(frame["bridgeVersion"], "1.16")
                 local = desk.db.execute("SELECT sector, priority, counts FROM invasion_survey").fetchone()
                 self.assertEqual((local[0], local[1], json.loads(local[2])), ("Reef", 1, {"xenon/l/fight": 4}))
                 stats = desk.frame["collection"]
@@ -125,6 +139,13 @@ class ChannelTests(unittest.TestCase):
                 self.assertEqual((stats["attacks"], stats["defences"]), (1, 1))
                 history = {kind: json.loads(zlib.decompress(blob)) for kind, blob in
                            desk.db.execute("SELECT kind,payload FROM collection_history")}
+                self.assertEqual(frame["resourceFeed"], "on")
+                self.assertEqual((stats["invalid"], stats["missed"]), (0, 0))
+                self.assertEqual((stats["resourceTime"], stats["factoryTime"]), (230, 230))
+                self.assertEqual(history["resources"]["owners"]["paranid"],
+                                 dict(stations=1, skipped=0, values=[0,38.5,0,0,0,0,0,2250,240]))
+                self.assertEqual(history["factories"]["paranid"]["products"]["refinedmetals"]["counts"],
+                                 [0,0,2,0,0])
                 self.assertEqual(history["fleet"]["sol_macro"]["counts"], {"argon/s/fight": 12, "teladi/m/trade": 5})
                 self.assertEqual(history["fleet"]["quiet_macro"]["counts"], {})
                 attack, = history["forces"]["attacks"]
@@ -134,14 +155,19 @@ class ChannelTests(unittest.TestCase):
                                  ("argon", "teladi", "s", 250000))
                 perf = frame["performance"]
                 self.assertEqual(perf["windowSeconds"], 60)
-                self.assertEqual(perf["count"], 6)
-                self.assertEqual(perf["session"]["count"], 6)
+                # The second snapshot at the same game time reuses both faction rows.
+                # Its own publication cost only appears on the next snapshot.
+                self.assertEqual(perf["count"], 4)
+                self.assertEqual(perf["session"]["count"], 4)
                 self.assertEqual(perf["stages"]["snapshot"]["count"], 1)
-                self.assertEqual(perf["stages"]["diplomacy"]["count"], 4)
+                self.assertEqual(perf["stages"]["diplomacy"]["count"], 2)
                 self.assertEqual(perf["stages"]["idle"]["count"], 1)
                 self.assertNotIn("trade", perf["stages"])
                 self.assertEqual(perf["stages"]["census"]["count"], 7)
                 self.assertEqual(perf["stages"]["launch"]["count"], 1)
+                self.assertEqual(perf["stages"]["sales"]["count"], 1)
+                self.assertEqual(tuple(desk.db.execute("SELECT seller,buyer,credits,units,ware FROM trade_sale").fetchone()),
+                                 ("scavenger", "argon", 4200, 300, "energycells"))
                 self.assertGreaterEqual(perf["stages"]["incidents"]["count"], 8)
                 self.assertEqual(desk.edition()["performance"], perf)
                 for i in range(151):

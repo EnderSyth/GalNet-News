@@ -7,12 +7,12 @@ import json
 import re
 
 if __package__:
-    from . import angles, battle, frontpage, gamedata, invasions, war
+    from . import angles, battle, campaign, frontpage, invasions, war
     from .combat import UNKNOWN
     from .voice import _verb, faction_name, prose_name, sentence, shorten
     from .figures import money
 else:
-    import angles, battle, frontpage, gamedata, invasions, war
+    import angles, battle, campaign, frontpage, invasions, war
     from combat import UNKNOWN
     from voice import _verb, faction_name, prose_name, sentence, shorten
     from figures import money
@@ -45,8 +45,11 @@ def _from_article(item):
                 yield _beat(when, "launch", facts["attacker"], facts.get("victim"), first=facts.get("first", when),
                             reason=reason)
             elif phase == "retreat" or phase == "handoff" and launched:
-                yield _beat(when, "retreat" if phase == "retreat" else "end", facts["attacker"],
-                            first=facts.get("first", when), reason=reason)
+                outcome = _beat(when, "retreat" if phase == "retreat" else "end", facts["attacker"],
+                                first=facts.get("first", when), reason=reason)
+                if when == t and facts.get("field"):
+                    outcome.update(field=facts["field"], defenders=facts.get("defenders", []))
+                yield outcome
     elif item["tag"] == "Construction" and facts.get("asset") == "station":
         if facts.get("openings"):
             for site in facts["openings"]:
@@ -374,6 +377,11 @@ def _headline(beats):
     """Neither routine construction nor an operation dropping off the list can displace bigger news."""
     for i in reversed(range(len(beats))):
         b = beats[i]
+        if b["kind"] in ("guard", "order"):
+            # An assignment is a detail once a station falls, control changes or a fleet pulls out.
+            turn = next((x for x in reversed(beats[:i]) if x["kind"] in EVENTS), None)
+            if turn and turn["kind"] != "launch":
+                continue
         if b["kind"] == "built" and not b.get("answer"):
             # Openings are supporting notices while the sector is in play.
             # Later construction can still revive a settled sector story.
@@ -410,10 +418,12 @@ def _subject(b):
     return b["o"] if b["kind"] == "lost" or b["kind"] == "control" and b["f"] == FREE else b["f"]
 
 
-def _timeline(sector, beats, owner, names, end):
+def _timeline(sector, beats, owner, names, end, assaults=()):
     """Use individual observations before prose merges nearby station losses."""
-    events = [b for b in beats if b["t"] <= end and b["kind"] in (*EVENTS, "built")]
-    if len(events) < 2:
+    grouped = {(a["attacker"], t) for a in assaults for t in (a["start"], a["end"])}
+    events = [b for b in beats if b["t"] <= end and b["kind"] in (*EVENTS, "built")
+              and not (b["kind"] in ("launch", "retreat", "end") and (b["f"], b["t"]) in grouped)]
+    if not events or len(events) < 2 and not assaults:
         return []
     say = _Teller(sector, events, owner, names)
     if len(events) > 6:
@@ -531,7 +541,7 @@ def _recap(say, head, tries):
                 yield _pattern(say, head, f, tries[f])
             continue
         if b["kind"] == "guard":
-            if _guard(b) in guards:
+            if _guard(b) in guards or (head["kind"] == "guard" and _guard(b)[:2] == _guard(head)[:2]):
                 continue
             guards.add(_guard(b))
         who = say.subject(f, short=f in mentioned)
@@ -638,6 +648,8 @@ def _casualties(losses, names, head, beats):
     sides = losses["sides"]
     if not sides:
         return ""
+    if head["kind"] != "built" and (highlight := campaign.highlight(losses, names)):
+        return highlight
     # Do not attribute an earlier loss to a renewed offensive.
     prefix = ""
     if head["kind"] in ("launch", "retreat"):
@@ -675,13 +687,31 @@ def _casualties(losses, names, head, beats):
 
 
 def _write(sector, beats, owner, names, losses, standing=(), preparing=(), timeline=None, notes=None):
-    """Lead with the latest move and current control, then explain the earlier fighting."""
+    """Lead with the outcome or a decisive loss, then explain how control changed."""
     if losses["sides"]:
         losses = dict(losses, period=(beats[0]["t"], _published(beats, losses)))
     beats = _merge(beats)
     head = _headline(beats)
+    say = _Teller(sector, beats, owner, names)
+    summary = campaign.siege(say, head)
+    if not summary:
+        attack = campaign.withdrawal(say, losses) or campaign.assault_lead(say, losses)
+        if attack:
+            attacker = next(b["f"] for b in beats if b["kind"] == "launch")
+            if len(_tries(beats, attacker, sector, timeline, head["t"])) <= 2:
+                summary = attack
+    if summary:
+        title, opening = summary
+        if notes is not None:
+            until = _published(beats, losses)
+            notes.extend(dict.fromkeys(say.told(b, say.subject(b["f"])) for b in beats
+                                       if b["kind"] == "order" and b["t"] <= until))
+            notes.extend(f"{say.subject(f)} {_verb(f, 'is', 'are')} preparing an invasion." for f, _ in preparing)
+        detail = campaign.highlight(losses, names)
+        if detail in opening:
+            detail = ""
+        return title, shorten(opening + ("\n\n" + detail if detail else ""), names)
     if head["kind"] == "built" and not head.get("answer"):
-        say = _Teller(sector, beats, owner, names)
         f = head["f"]
         action = say.station_action(head)
         battle_first = _battle_leads(head, losses)
@@ -806,19 +836,7 @@ def _principals(beats, owner, losses=None):
     return sorted(f for f in found if f not in NOBODY)
 
 
-def _losses(rows, parties, start):
-    rows = [r for r in rows if r[0] >= start and r[1] in parties and r[2] in parties and r[1] != r[2] and r[3] == "ship"]
-    sides = {}
-    for _, owner, _, asset, size, civil, credits in rows:
-        war._count(sides.setdefault(owner, war._side()), asset, size, civil, credits)
-    attackers = {row[2] for row in rows}
-    recent = [r for r in rows if r[0] > rows[-1][0] - HOUR]
-    return dict(recent=dict(ships=len(recent), credits=sum(r[-1] for r in recent),
-                            capitals=sum(gamedata.capital_hull(r[3], r[4], r[5]) for r in recent),
-                            playerKills=sum(r[2] == "player" for r in recent)),
-                sides=sides, attacker=next(iter(attackers)) if len(attackers) == 1 else None,
-                credits=sum(r[-1] for r in rows), start=rows[0][0] if rows else None,
-                last=rows[-1][0] if rows else 0)
+_losses = campaign.losses
 
 
 def _tenure(beats, owner, last):
@@ -842,7 +860,7 @@ def _qualifies(beats):
 def update(db, run, clock, owners, names, repaired=()):
     """Yield new and changed stories as an article ID to replace, or None, and the article."""
     beats, prior = {}, {}
-    timeline = None
+    timeline = local = None
     for key, raw in db.execute(f"""SELECT id, original FROM edition_articles WHERE run=? AND status!='source'
             AND json_extract(original,'$.tag') IN ({','.join('?' * (len(SOURCES) + 1))})
             AND json_extract(original,'$.time')>? ORDER BY json_extract(original,'$.time'), id""",
@@ -858,9 +876,7 @@ def update(db, run, clock, owners, names, repaired=()):
     records = _records(db, run, prior)
     plans = db.execute("SELECT sector, faction, phase, first FROM war_plans WHERE run=?", (run,)).fetchall()
     for sector in [s for s, found in beats.items() if any(b["kind"] in ("control", "launch") for b in found)]:
-        rows = db.execute("""SELECT time, owner, other, asset, size, civil OR duty IS 'civilian', credits FROM war_log
-                             WHERE run=? AND sector=? AND time>? ORDER BY time, code""",
-                          (run, sector, clock - SPAN)).fetchall()
+        rows = campaign.ledger(db, run, sector, clock - SPAN, clock)
         found = beats[sector] + [_beat(r[0], "lost", r[1], r[2]) for r in rows if r[3] == "station"]
         defences = records.get(sector, [])
         found += [_beat(d["first"], "order" if d["code"] else "guard", d["f"], against=d["against"], ships=d["ships"],
@@ -898,6 +914,13 @@ def update(db, run, clock, owners, names, repaired=()):
         notes = []
         title, body = _write(sector, story, owner, names, losses, standing, preparing, timeline, notes)
         published = _published(story, losses)
+        current = next((i for k, i in same if k in own[:1] or not own), None)
+        # A new casualty can change the ship table without changing the lead.
+        if current and (current["title"], current["body"]) == (title, body):
+            published = min(published, max(current["time"], losses["last"]))
+        if local is None:
+            local = invasions._local_surveys(db, run, clock - SPAN - 300, clock)
+        assaults = campaign.surveys(story, local.get(sector, ()), published, parties, losses)
         # Readers can hide intelligence. Give them the same story from public events alone.
         known, sides = _relevant([{k: v for k, v in b.items() if k != "answer"} for b in segment
                                   if b["kind"] not in SECRET])
@@ -907,7 +930,7 @@ def update(db, run, clock, owners, names, repaired=()):
             public = dict(zip(("title", "body"), _write(sector, known, owner, names, public_losses)),
                           channels=[f for f in names if f in sides and f != "player"], parties=sorted(sides),
                           notes=[], start=known[0]["t"], time=_published(known, public_losses),
-                          credits=public_losses["credits"])
+                          credits=public_losses["credits"], **campaign.figures(public_losses))
             public["tenure"] = _tenure(known, owner, public["time"])
             public["timeline"] = _timeline(sector, known, owner, names, public["time"])
         topic = min(same, key=lambda s: s[1]["facts"]["start"])[1]["facts"]["topic"] if same else \
@@ -920,11 +943,9 @@ def update(db, run, clock, owners, names, repaired=()):
                                   **({"playerOrganization": names.get("player")} if "player" in involved else {}),
                                   sectorOwner=owner, tenure=_tenure(story, owner, published), credits=losses["credits"],
                                   defences=[{k: v for k, v in d.items() if k not in ("sector", "live")} for d in defences],
-                                  timeline=_timeline(sector, story, owner, names, published), public=public))
+                                  timeline=_timeline(sector, story, owner, names, published, assaults),
+                                  assaults=assaults, **campaign.figures(losses), public=public))
         article = json.loads(json.dumps(article))
-        current = next((i for k, i in same if k in own[:1] or not own), None)
-        if current and (current["title"], current["body"]) == (title, body):
-            article["time"] = min(current["time"], published)
         if current != article or len(same) > 1:
             # A story that began before the load and one from after it are the same story.
             db.executemany("DELETE FROM articles WHERE id=? AND run=?", ((k, run) for k in own[1:]))

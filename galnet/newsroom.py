@@ -296,7 +296,7 @@ class Newsroom:
         self.news_revision = 0
         self._archive_copy = {}
         self._field, self._outlook, self._sagas = saga.Field(), outlook.Outlook(), {}
-        self.collector = collection.Collector()
+        self.collector = collection.Collector(track_products=bool(model))
         self.planned, self.briefed, self.defended = None, False, None
         self.window, self.model = window, model
         self.db = sqlite3.connect(path)
@@ -398,6 +398,8 @@ class Newsroom:
                 invasions.seed(self.db, self.run)
                 war.recover_hulls(self.db, self.run)
                 war.recover_owners(self.db, self.run)
+                war.recover_values(self.db, self.run)
+                combat.revalue_fights(self.db, self.run)
                 repaired = self._reconcile_invasions()
                 self._refresh_wars()
                 self._refresh_contests(self.run, self.frame["time"], time.time(), repaired=repaired)
@@ -610,6 +612,7 @@ class Newsroom:
                                (fingerprint, stamp)).fetchone():
                 linked = collection.restore(self.db, run, fingerprint, stamp)
                 war.restore(self.db, run, fingerprint, stamp)
+                combat.revalue_fights(self.db, run)
                 repaired = self._reconcile_invasions()
             # A companion restart can identify the save again after a local update.
             # Drop superseded links only, preserving the original save's articles.
@@ -828,6 +831,10 @@ class Newsroom:
                         self._store(run, story, now, article_id)
                 if due:
                     for article_id, story in incidents.reports(self.db, run, frame["time"], self.loss_credits, names):
+                        if self.model and story["tag"] == "Construction":
+                            lines = self.collector.production(run, story["facts"], frame["time"])
+                            if lines:
+                                story["facts"]["production"] = lines
                         self._store(run, story, now, article_id)
                     # Stock events are drained by completed minute. Never display a live
                     # comparison based on an earlier, partially processed inventory.
@@ -1045,8 +1052,20 @@ class Newsroom:
                 item["importance"] = "Routine"
             item.update(id=row["id"], status=row["status"], recorded=row["recorded"])
             if row["rewrite"]:
-                item["original"] = dict(title=item["title"], body=item["body"])
-                item.update(json.loads(row["rewrite"]))
+                edit = json.loads(row["rewrite"])
+                # The surveys can age out before the article does. Keep both the
+                # surveyed original and its public, losses-only alternative.
+                surveyed = edit.pop("_survey", None)
+                if surveyed:
+                    facts = item["facts"]
+                    facts["public"] = saga.public_copy(item)
+                    facts["timeline"] = surveyed["timeline"]
+                    item["notes"] = surveyed["notes"]
+                    item["original"] = dict(title=surveyed["title"], body=surveyed["body"])
+                else:
+                    item["original"] = dict(title=_headline(item["title"], item.get("facts", {}), item.get("location")),
+                                            body=item["body"])
+                item.update(edit)
                 report_voice(item)
             if item["tag"] == "Losses" and item.get("facts", {}).get("outcome", {}).get("kind") == "rout":
                 # Retain the original record, but retire unsupported fleet claims in saved copy.

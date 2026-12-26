@@ -133,6 +133,37 @@ class MinuteTests(unittest.TestCase):
                     app.service_actions()
                 self.assertEqual(reader.result(), 700)
 
+    def test_balance_alone_wakes_market_and_keeps_it_after_other_pages_expire(self):
+        self.send(600)
+        self.desk.db.execute("INSERT INTO trade_sale VALUES(?,?,?,?,?,?,?)",
+                             (self.desk.run, 590, 'argon', 'boron', 0, 25, 'energycells'))
+        with (server.Companion(self.desk, ("127.0.0.1", 0)) as app,
+              patch.object(server, "snapshot", return_value=None), ThreadPoolExecutor(2) as pool):
+            def read(page):
+                url = f"http://127.0.0.1:{app.server_port}/snapshot?hours=2&view=front&channel=&page={page}"
+                app.timeout = 1
+                handler = pool.submit(app.handle_request)
+                def fetch():
+                    with urlopen(url, timeout=4) as response:
+                        return json.load(response)["strategy"]
+                reader = pool.submit(fetch)
+                while not reader.done():
+                    app.next_sample = 0
+                    app.service_actions()
+                    time.sleep(.005)
+                handler.result(timeout=2)
+                return reader.result()
+            app.service_actions()
+            expected = [['argon', 'boron', 1, 400, 0]]
+            self.assertEqual(read('balance')['market']['sales']['pairs'], expected)
+            app.last_market -= server.IDLE + 1
+            app.next_sample = 0
+            app.service_actions()
+            self.assertNotIn('market', read('strength'))
+            self.assertFalse(app.ledger[-2])
+            self.assertEqual(read('balance')['market']['sales']['pairs'], expected)
+            self.assertTrue(app.ledger[-2])
+
     def test_timeout_after_idle_withholds_old_news_but_keeps_the_map(self):
         now = int(time.time() * 1000)
         self.desk.observe(sample(600, session="42-1", published=now))

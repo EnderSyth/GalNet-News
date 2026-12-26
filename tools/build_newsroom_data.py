@@ -2,8 +2,8 @@
 
 Run after tools/Extract-Reference.ps1 when a game update changes ships, wares or sectors:
     python tools/build_newsroom_data.py
-It keeps only names and relationships: each hull's size and type, what each ship macro
-is built for, what each ware is used to make, and which sectors are one jump apart.
+It keeps hull sizes and roles, ware uses and average prices, and which sectors
+are one jump apart.
 """
 from collections import Counter, defaultdict
 import json
@@ -48,11 +48,19 @@ def macros(base):
 
 
 def wares(base, resolve):
-    names, uses = {}, defaultdict(list)
+    names, prices, uses = {}, {}, defaultdict(list)
     for path in game_files(base, "libraries/wares.xml"):
         for ware in nodes(path, "ware"):
             if ware.get("id") and ware.get("name"):
                 names[ware.get("id")] = resolve(ware.get("name"))
+            # Raw Scrap is traded without an economy tag. Station modules
+            # also use container transport but are not cargo deliveries.
+            tags = ware.get("tags", "").split()
+            if (ware.get("id") and "module" not in tags and
+                    ware.get("transport") in {"container", "solid", "liquid", "condensate"}):
+                price = ware.find("price")
+                if price is not None and (average := int(price.get("average", 0))) > 0:
+                    prices[ware.get("id")] = average
     for path in game_files(base, "libraries/wares.xml"):
         for ware in nodes(path, "ware"):
             tags = set((ware.get("tags") or "").split())
@@ -69,8 +77,9 @@ def wares(base, resolve):
                         uses[part.get("ware")].append(product)
     # A ware that feeds everything, such as Energy Cells, needs no explanation.
     demand = Counter(p for products in uses.values() for p in products)
-    return {k: sorted(v, key=lambda p: (p not in BUILDS.values(), demand[p], p))[:4]
-            for k, v in sorted(uses.items()) if len(v) <= 15}
+    products = {k: sorted(v, key=lambda p: (p not in BUILDS.values(), demand[p], p))[:4]
+                for k, v in sorted(uses.items()) if len(v) <= 15}
+    return products, dict(sorted(prices.items())), {k: names[k] for k in sorted(prices) if names.get(k)}
 
 
 def neighbours(base, resolve):
@@ -102,8 +111,9 @@ def neighbours(base, resolve):
 def main():
     base = max((ROOT / "reference").iterdir(), key=lambda p: [int(n) for n in re.findall(r"\d+", p.name)])
     resolve = texts(base)
-    data = dict(version=base.name, ships=ships(base, resolve), macros=macros(base), uses=wares(base, resolve),
-                near=neighbours(base, resolve))
+    uses, prices, labels = wares(base, resolve)
+    data = dict(version=base.name, ships=ships(base, resolve), macros=macros(base), uses=uses,
+                averagePrices=prices, wareNames=labels, near=neighbours(base, resolve))
     (ROOT / "galnet" / "gamedata.json").write_text(
         json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print({k: len(v) for k, v in data.items()})

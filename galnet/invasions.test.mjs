@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {campaigns, comparison, stage, invasionPanel, fronts, invasionStories, invasionSummary, notable, obstacle, readiness, remaining, scoreboard, stake, timeline, weakest} from './invasions.mjs'
+import {testPage, withDocument} from './testpage.mjs'
 
 const op = (over = {}) => ({faction: 'argon', sector: 'Reef', phase: 'preparing', holder: 'split', since: 1000, timed: true, deadline: null,
   force: {ships: 3, strength: 20, ready: 0, minimum: 40}, guard: [], field: null, builder: null, stake: null, steps: [], ...over})
@@ -106,60 +107,57 @@ test('tells the sector history once, newest first', () => {
   assert.deepEqual(invasionStories(stories, 'boron', '').map(s => s.id), [])
 })
 function panelHarness(t, data) {
-  const state = {planView: 'operations', planSector: '', hours: 2}
-  const nodes = {}, el = (tag, cls, ...children) => ({
-    tag, cls, children: children.filter(v => v != null), dataset: {}, style: {setProperty() {}}, classList: {add() {}},
-    append(...values) {this.children.push(...values)}, contains: () => false, setAttribute() {},
-    querySelector(selector) {return this.children.find(c => c.tag === selector)},
-    replaceChildren(...values) {this.children = values}
-  })
-  const $ = id => nodes[id] ??= el()
-  const button = (cls, click, ...children) => ({...el('button', cls, ...children), click})
-  const text = node => node?.children ? node.children.map(text).join(' ') : (node ?? '')
+  withDocument(t)
+  const state = {planView: 'operations', planSector: '', hours: '2'}, page = testPage(state)
   let hidden = false
-  const render = () => panel.draw(data)
-  const panel = invasionPanel({$, el, button, hex: () => '', state, render, changed: () => true,
-    storyRow: (item, {detail}) => el('button', 'row', item.title, detail),
-    hidden: () => hidden, faction: () => null, openAt: () => {}, about: (key, ...texts) => el('details', 'about', ...texts)})
-  globalThis.document = {activeElement: null}
-  globalThis.matchMedia = () => ({matches: false})
-  t.after(() => {delete globalThis.document; delete globalThis.matchMedia})
-  render()
-  return {panel, state, render, $, text, hide: () => {hidden = true; render()}}
+  const panel = invasionPanel({...page.tools, hidden: () => hidden, faction: () => null})
+  page.render = () => panel.draw(data)
+  page.render()
+  const show = view => page.$('planViews').children.find(n => n.dataset.view === view).click()
+  return Object.assign(page, {panel, show, hide: () => { hidden = true; page.render() }})
 }
 
 test('strength in position reads as points, not as a number of ships', t => {
-  const plan = op({sector: 'Reef', phase: 'preparing', force: {...force(210, 136), minimum: 46}})
-  const {$, text} = panelHarness(t, {time: 1280, invasions: {measured: 1240, surveyed: 1200, since: 900, operations: [plan], factions: [], attacks: []}})
-  assert.match(text($('planList')), /Strength 136 in position, 46 needed to launch · 210 assigned in all/)
-  assert.match(text($('planSummary')), /It is not a number of ships/)
+  const plan = op({sector: 'Reef', phase: 'preparing', force: {...force(210, 30), minimum: 46}})
+  const page = panelHarness(t, {time: 1280, invasions: {measured: 1240, surveyed: 1200, since: 900, operations: [plan], factions: [], attacks: []}})
+  assert.match(page.read('planList'), /Gathering Reef Argon → Zyarth .*65% 210 – 0/)
+  assert.match(page.read('planRest'), /210 Assigned strength.*Force 1 lead ship, strength 210\. It needs 46 to launch\. In position Strength 30 of 46/)
+  assert.match(page.read('planSummary'), /not a number of ships/)
 })
 
-test('sector selection returns to the original tab and scroll position, hidden intel clears the view', t => {
+test('a sector brings up its operation and returns to the page and scroll position before it, hidden intel clears the view', t => {
   const toll = {ships: 1, stations: 0, credits: 5, unpriced: 0}
-  const data = {time: 1280, invasions: {measured: 1240, surveyed: 1200, since: 900, operations: [attack({}, none)],
+  const data = {time: 1280, invasions: {measured: 1240, surveyed: 1200, since: 900, operations: [attack({}, none, {steps: [{time: 1000, phase: 'attacking', reason: null, timed: true}]})],
     factions: [], attacks: [{faction: 'argon', sector: 'Reef', outcome: 'active', launched: 1000, ended: null,
       lost: toll, destroyed: toll, defenderLost: toll}]}}
-  const {panel, state, render, $, text, hide} = panelHarness(t, data)
-  assert.match(text($('planList')), /Assigned strength.*Local warships/)
+  const page = panelHarness(t, data), {panel, state} = page
+  assert.match(page.read('planRest'), /Assigned strength.*Warships seen there/)
   for (const view of ['record', 'fronts', 'forces', 'operations']) {
-    $('planViews').children.find(n => n.dataset.view === view).click()
-    $('planList').scrollTop = 125
+    page.show(view)
+    page.$('planList').scrollTop = 125
     panel.filter('Reef')
-    assert.match(text($('planList')), /How it unfolded/)
+    assert.match(page.read('planRest'), /How it unfolded/)
     panel.filter('Reef')
     assert.equal(state.planView, view)
-    assert.equal($('planList').scrollTop, 125)
+    assert.equal(page.$('planList').scrollTop, 125)
   }
   assert.equal(panel.markers().length, 1)
   data.stale = true
-  render()
+  page.render()
   assert.equal(panel.markers().length, 1)
-  assert.match(text($('planSummary')), /X4 is not sending data\. This is how things stood at 00:21/)
-  $('planViews').children.find(n => n.dataset.view === 'record').click()
-  assert.match(text($('planSummary')), /1 attack recorded/)
+  assert.match(page.read('planSummary'), /X4 is not sending data\. This is how things stood at 00:21/)
+  page.show('record')
+  assert.match(page.read('planSummary'), /1 attack recorded/)
   data.stale = false
-  hide()
+  page.hide()
   assert.equal(panel.markers().length, 0)
-  assert.equal(text($('planList')), '')
+  assert.equal(page.read('planList') + page.read('planTop') + page.read('planRest'), '')
+})
+
+test('plans far from ready stay folded until they are asked for', t => {
+  const page = panelHarness(t, {time: 1280, invasions: {measured: 1240, surveyed: 1200, since: 900, factions: [], attacks: [],
+    operations: [attack({}, none), op({sector: 'Early', force: force(10, 0)})]}})
+  assert.doesNotMatch(page.read('planList'), /Early/)
+  page.find('planList', text => text === '1 plan far from ready').click()
+  assert.match(page.read('planList'), /Under attack now Reef.*1 plan far from ready Early/)
 })

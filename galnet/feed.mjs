@@ -94,13 +94,15 @@ export function withoutIntel(items) {
       const shown = item.dispatches ? {...item, dispatches: withoutIntel(item.dispatches)} : item
       if (!item.facts?.public) return [shown]
       const {timeline = null, ...told} = item.facts.public
-      return [{...shown, ...told, facts: {...item.facts, timeline, public: null}}]
+      // Never inherit edited text from a private report, even for a headline-only public copy.
+      const {original, editor, title, body, ...safe} = shown
+      return [{...safe, title: '', body: '', ...told, status: 'original', facts: {...item.facts, timeline, public: null}}]
     }
-    const {original, ...rest} = item
-    const {parties, start, tenure, credits, timeline = null, ...told} = item.facts.public ?? {}
+    const {original, editor, title, body, creditLabel, ...rest} = item
+    const {parties, start, tenure, credits, shipLosses, unpriced, timeline = null, ...told} = item.facts.public ?? {}
     const dispatches = withoutIntel(item.dispatches ?? [])
-    return item.facts.public ? [{...rest, ...told, status: 'original', dispatches,
-      facts: {playerOrganization: item.facts.playerOrganization, parties, start, tenure, credits, timeline, public: null}}] : dispatches
+    return item.facts.public ? [{...rest, title: '', body: '', ...told, status: 'original', dispatches,
+      facts: {playerOrganization: item.facts.playerOrganization, parties, start, tenure, credits, shipLosses, unpriced, timeline, public: null}}] : dispatches
   })
 }
 // Every surveyed sector. The strip lists only the factions with a news channel.
@@ -139,16 +141,46 @@ export function involved(item) {
   const facts = item.facts ?? {}
   const ids = item.tag === 'Losses' || item.tag === 'Trade' && item.facts ? [facts.attacker, ...Object.keys(facts.byOwner ?? {})]
     : item.tag === 'Battle' ? facts.factions ?? item.channels
+    : item.tag === 'Contest' ? facts.parties ?? item.channels
     : item.tag === 'Shortage' ? facts.operators ?? item.channels
     : item.tag === 'Briefing' ? [] : item.channels
   return [...new Set(ids.filter(Boolean))].slice(0, 4)
 }
 export function worth(item) {
   const facts = item.facts ?? {}
+  if (item.tag === 'Contest' && facts.unpriced) return amount(facts)
   if (['Losses', 'Trade', 'War', 'Capture', 'Contest'].includes(item.tag)) return facts.credits ? item.creditLabel ?? compact(facts.credits) : ''
   if (item.tag === 'Battle') return facts.destroyedCredits ? compact(facts.destroyedCredits) : facts.ships === 0 ? 'No losses' : ''
   if (item.tag === 'Shortage') return facts.recovered ? 'Cleared' : facts.credits ? item.creditLabel ?? compact(facts.credits) : ''
   return ''
+}
+
+// Losses are confirmed hulls. Survey counts describe who was present at a given instant.
+export function campaignStats(item) {
+  if (item.tag !== 'Contest') return null
+  const facts = item.facts ?? {}
+  const name = id => id === 'player' ? facts.playerOrganization || 'Independent' : shortName(id)
+  const sides = Object.entries(facts.shipLosses ?? {}).map(([id, side]) => ({
+    id, name: name(id), ships: side.ships, military: side.military, civil: side.civil,
+    unknown: side.ships - side.military - side.civil, value: amount(side), credits: side.credits,
+    models: Object.entries(side.models).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([model, n]) => model + (n > 1 ? ' × ' + n : '')).join(' · ')
+  })).sort((a, b) => b.ships - a.ships || b.credits - a.credits)
+  const assaults = (facts.assaults ?? []).map(a => {
+    const outcome = a.outcome === 'retreat' ? 'Withdrew' + (a.reason === 'expired' ? ' before establishing a station' : '')
+      : a.outcome === 'end' ? (a.reason === 'claimed' ? 'Established a foothold' : 'Operation ended') : 'Attack ordered'
+    const surveys = [['Before the order', a.before], ['Most ' + name(a.attacker) + ' warships observed', a.peak], ['Latest during attack', a.during]]
+      .filter(([, point]) => point).map(([label, point]) => {
+        const counts = Object.entries(point.counts).map(([f, n]) => name(f) + ' ' + n)
+        return {time: clock(point.time), label, counts: counts.join(' · ')}
+      })
+    return {faction: name(a.attacker), period: clock(a.start) + (a.end == null ? '' : '–' + clock(a.end)),
+      text: outcome + (a.lost == null ? '' : a.lost ? ' · ' + count(a.lost, 'ship') + ' lost' : ' · No recorded ship losses'), surveys}
+  })
+  if (!sides.length && !assaults.length) return null
+  const total = sides.reduce((n, s) => n + s.ships, 0)
+  return {sides, assaults, total: count(total, 'ship') + ' lost', value: amount(facts), peak: sides[0]?.ships,
+    unknown: sides.some(s => s.unknown > 0)}
 }
 
 const UNITS = 160
@@ -238,6 +270,18 @@ export function figure(item) {
         .slice(ships + stations ? 0 : 1).join(' · ')}
   })
   return {sides, peak: Math.max(...sides.map(s => s.lost + s.hit))}
+}
+
+// Ships counted on each side of a battle, for a row of marks. Small bystanders are left to a total.
+export function forces(item) {
+  const {forces: found, lossesByOwner: lost = {}, playerOrganization} = item.facts ?? {}
+  const all = Object.entries(found ?? {}).map(([id, side]) => ({id, ...side}))
+  if (!all.length || all.some(s => !(s.seen >= s.lost)) || Object.values(lost).some(s => s.stations)) return null
+  const most = Math.max(...all.map(s => s.seen)), rank = (a, b) => b.lost - a.lost || b.seen - a.seen
+  const sides = all.filter(s => s.seen >= Math.max(3, most / 12)).sort(rank).slice(0, 3)
+  if (most < 5 || most > 400) return null
+  const total = Object.values(lost).reduce((n, s) => n + s.ships, 0), others = total - sides.reduce((n, s) => n + s.lost, 0)
+  return {sides: sides.map(s => ({...s, name: s.id === 'player' ? playerOrganization || 'Independent' : shortName(s.id)})), others: Math.max(0, others)}
 }
 
 /* ---------- Losses ---------- */
@@ -450,7 +494,7 @@ export const demo = {
       'Wharf managers are seeking reliable shipments of hull parts and advanced electronics. Priority docking is available to registered suppliers.', ['boron', 'argon']],
     ['Dispatch', 'Pontifex’s Claim', 'Border patrols return to the southern gate',
       'Paranid observers report that patrols resumed after a brief interruption to freight traffic.', ['paranid', 'holyorder']]
-  ].map(([tag, location, title, body, channels], i) => ({tag, location, title, body, channels, time: 9480 - 60 * i})),
+  ].map(([tag, location, title, body, channels], i) => ({id: 'demo/' + i, tag, location, title, body, channels, time: 9480 - 60 * i})),
   offers: 3,
   missions: [
     ['Active plot', 'Hyperion Sightings', 'A mysterious broadcaster is reporting sightings of a vessel known as the Hyperion. Follow the signal and investigate the last confirmed sighting.', 'Trail the Hyperion'],

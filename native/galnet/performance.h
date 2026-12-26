@@ -18,11 +18,11 @@ class Performance {
 public:
     using Clock = std::chrono::steady_clock;
     using Duration = std::chrono::nanoseconds;
-    enum Stage : size_t { Idle, Diplomacy, Snapshot, Incidents, Survey, Outlook, Census, Launch, Map, StageCount };
+    enum Stage : size_t { Idle, Diplomacy, Snapshot, Incidents, Survey, Outlook, Census, Launch, Map, Resources, Factory, Sales, StageCount };
 
 private:
     static constexpr std::array<const char*, StageCount> names{
-        "idle", "diplomacy", "snapshot", "incidents", "survey", "outlook", "census", "launch", "map"};
+        "idle", "diplomacy", "snapshot", "incidents", "survey", "outlook", "census", "launch", "map", "resources", "factory", "sales"};
     static constexpr std::array<int64_t, 22> boundsUs{
         1, 2, 5, 10, 20, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900,
         1000, 1250, 1500, 2000, 3000, 5000, 10000};

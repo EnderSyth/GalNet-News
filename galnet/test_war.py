@@ -8,6 +8,7 @@ from unittest import mock
 from unittest.mock import patch
 
 import battle
+import combat
 import contest
 import frontpage
 import gamedata
@@ -310,6 +311,36 @@ class WarTests(unittest.TestCase):
         desk.db.execute("DELETE FROM inherited")
         war.recover_owners(desk.db, desk.run)
         self.assertEqual(owners(desk.run), wanted)
+
+    def test_a_siege_continued_after_loading_keeps_the_value_from_before_the_save(self):
+        def siege(kind, t, credits):
+            return self.event(kind, t, "STA-001", "PAR Factory", credits=credits, asset="station")
+        self.frame(10)
+        self.frame(60, [siege("hit", 20, 30_000_000), siege("hit", 50, 9_000_000)])
+        desk = self.desk
+        desk.remember_save(desk.run, "save", 60)
+        self.frame(61, session="b")
+        # The loss can arrive before the save is recognised.
+        self.frame(75, [siege("hit", 66, 2_000_000), siege("loss", 70, 0)], session="b")
+        ledger = lambda: desk.db.execute("SELECT credits FROM war_log WHERE run=?", (desk.run,)).fetchone()[0]
+        self.assertEqual(ledger(), 2_000_000)
+        desk.restore_save(desk.run, "save", 60)
+        self.assertEqual(ledger(), 30_000_000)
+        self.frame(120, session="b")
+        fight = lambda: json.loads(desk.db.execute("SELECT state FROM engagements WHERE run=?", (desk.run,)).fetchone()[0])
+        self.assertEqual(fight()["totals"], {"paranid": 30_000_000})
+        report, = self.stories("Losses")
+        self.assertIn("30 million Cr", report["body"])
+        # An open fight from an older version is corrected with everything that depends on its losses.
+        old = fight()
+        for e in (old["highest"], old["site"], old["forces"]["paranid"]["lost"][0]):
+            e["credits"] = 2_000_000
+        old.update(totals={"paranid": 2_000_000}, periodCredits=2_000_000, announced=2_000_000)
+        desk.db.execute("UPDATE engagements SET state=?", (json.dumps(old),))
+        combat.revalue_fights(desk.db, desk.run)
+        wanted = fight()
+        self.assertEqual((wanted["totals"]["paranid"], wanted["periodCredits"], wanted["announced"],
+                          wanted["highest"]["credits"], wanted["site"]["credits"]), (30_000_000,) * 5)
 
     def test_top_reports_exclude_covered_losses_without_hiding_third_party_news(self):
         self.frame(10)

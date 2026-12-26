@@ -1,8 +1,8 @@
-// The Trade risk panel. It shares the news column with the reports and the Losses panel.
-import {blocs, clock, color, compact, demo, fullName, plain, shortName, span} from './feed.mjs'
+// The Trade risk page and My Empire.
+import {clock, color, compact, demo, fullName, plain, shortName, span} from './feed.mjs'
 
-const RANKS = {risk: 'By risk', count: 'By losses'}
-const VIEWS = {sector: 'Sectors', attacker: 'Attackers', ware: 'Cargo'}
+const RANKS = {risk: 'Risk', count: 'Ships lost'}
+const VIEWS = {sector: 'By sector', attacker: 'By attacker', ware: 'By cargo'}
 const count = (n, one, many = one + 's') => n.toLocaleString('en-US') + ' ' + (n === 1 ? one : many)
 const add = (table, key, n) => table.set(key, (table.get(key) ?? 0) + n)
 const sorted = table => [...table].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
@@ -134,8 +134,11 @@ export function ratingNote(row, traffic) {
 export const presence = row => row.present === undefined ? null
   : row.present < .5 ? 'rarely any ships there' : 'about ' + count(Math.round(row.present), 'ship') + ' there at a time'
 
-export function riskPanel({$, el, button, hex, changed, state, render, storyRow, about}) {
-  let summary = null, empire = null, scroll = 0
+// What needs a look now, and everything else.
+const URGENT = ['hit', 'hostile', 'trade']
+
+export function riskPanel({$, el, button, hex, changed, state, render, storyRow, openAt, pickSector, write, narrow, picked, pick, who, bar, meter, link, links, section, gauge, rows, facts}) {
+  let summary = null, empire = null, focus = ''
   // My Empire is a page of its own that shares this panel.
   const viewed = () => state.layer === 'empire' ? 'empire' : state.riskView
   for (const [view, label] of Object.entries(VIEWS)) {
@@ -150,208 +153,171 @@ export function riskPanel({$, el, button, hex, changed, state, render, storyRow,
   }))
   $('riskRank').onchange = () => { state.riskRank = $('riskRank').value; render() }
 
+  let above = 0
   function filter(sector) {
-    if (!state.riskSector) scroll = $('riskList').scrollTop
+    // My Empire opens the row of a sector with property. Everywhere else the list gets shorter.
+    if (viewed() === 'empire') {
+      if (empire?.rows.some(r => r.id === sector)) return pick('empire', sector, state.picks.empire === sector)
+      return pickSector(sector)
+    }
+    if (!state.riskSector) above = $('riskList').scrollTop
     state.riskSector = state.riskSector === sector ? '' : sector
     render()
-    $('riskList').scrollTop = state.riskSector ? 0 : scroll
-    if (matchMedia('(max-width:900px)').matches) $('tools').scrollIntoView()
+    $('riskList').scrollTop = state.riskSector ? 0 : above
   }
 
-  // The bar is split by attacker. Three colors stay readable at this width.
-  function bar(width, parts) {
-    const track = el('span', 'riskTrack')
-    const all = parts.reduce((sum, [, n]) => sum + n, 0)
-    const shown = parts.slice(0, 3), rest = parts.slice(3).reduce((sum, [, n]) => sum + n, 0)
-    if (rest) shown.push([null, rest])
-    for (const [id, n] of shown) {
-      const part = el('i')
-      part.style.width = 100 * width * n / all + '%'
-      part.style.background = id ? color(id) : '#6b7f97'
-      part.title = (id ? fullName(id) : 'Others') + ' · ' + count(n, 'ship')
-      track.append(part)
-    }
-    return track
-  }
-  const people = (table, limit = 4) => {
-    const all = sorted(table), shown = all.slice(0, limit).map(([id, n]) => name(id) + ' ' + n)
-    return shown.join(', ') + (all.length > limit ? ' and ' + (all.length - limit) + ' more' : '')
-  }
+  const muted = text => el('span', 'muted', text)
+  const short = n => compact(n).replace(' Cr', '')
   const worth = row => row.credits ? (row.unpriced ? 'at least ' : '') + compact(row.credits) : 'value unknown'
-
-  function sectorRow(row) {
-    const value = summary.byRisk ? row.rating ? el('span', '', times(row.rating), el('small', '', ' average risk')) : el('small', '', 'Not rated') : row.count.toLocaleString('en-US')
-    const facts = [summary.byRisk ? row.count.toLocaleString('en-US') + ' lost' : row.rating && times(row.rating) + ' average risk', presence(row)].filter(Boolean).join(' · ')
-    const node = button('riskRow', () => filter(row.id), el('span', 'riskName', row.id), el('span', 'riskValue', value),
-      summary.size(row) ? bar(summary.size(row) / summary.peak, sorted(row.attackers)) : null, el('span', 'riskFacts', facts))
-    node.dataset.key = row.id
-    node.title = ratingNote(row, data.risk.traffic)
-    return node
+  const priced = row => row.credits ? (row.unpriced ? '≥ ' : '') + short(row.credits) : 'Unknown'
+  // The bar is split by attacker. Three colors stay readable at this width.
+  function split(width, table) {
+    const parts = sorted(table), all = parts.reduce((n, [, m]) => n + m, 0), shown = parts.slice(0, 3), rest = parts.slice(3).reduce((n, [, m]) => n + m, 0)
+    if (rest) shown.push([null, rest])
+    return bar(shown.map(([id, n]) => [width * n / all, id ? color(id) : '#6b7f97', (id ? fullName(id) : 'Others') + ' · ' + count(n, 'ship')]))
   }
+  // A short ranking of factions, sectors or wares in the details.
+  function ranking(heading, table, {tint = color, label = id => who(id, name(id)), format = n => n.toLocaleString('en-US'), limit = 6} = {}) {
+    const all = sorted(table)
+    if (!all.length) return null
+    return section(heading, rows(all.slice(0, limit).map(([id, n]) => gauge(label(id), n / all[0][1], format(n), tint(id)))),
+      all.length > limit ? el('p', 'fine', 'And ' + (all.length - limit) + ' more.') : null)
+  }
+  const place = id => link(id, () => filter(id), 'sector/' + id)
+  const stories = list => list.length ? el('div', 'stories', ...list) : null
 
-  function sectorDetail(row) {
+  function sectorPage(sectors, sector, ready) {
+    const list = sector ? sectors.filter(row => row.id === sector) : sectors, id = picked('risk', list.map(row => row.id)), open = list.find(row => row.id === id)
+    focus = id ?? sector
     const {traffic, shortages} = data.risk
-    const line = (label, ...value) => [el('dt', '', label), el('dd', '', ...value)]
-    const near = Object.entries(shortages).find(([id]) => plain(id) === row.id)?.[1] ?? []
-    return el('dl', 'riskDetail',
-      ...line('Risk', ratingNote(row, traffic)),
-      ...line('Attackers', people(row.attackers)),
-      ...line('Victims', people(row.owners)),
-      ...line('Hulls lost', worth(row)),
-      ...(row.cargo ? line('Cargo lost', 'At least ' + compact(row.cargo) + ' on ' + count(row.laden, 'ship')) : []),
-      ...(near.length ? line('Shortages within a jump', near.map(([ware, credits]) => ware + ' ' + compact(credits)).join(', ')) : []))
+    const near = open && (Object.entries(shortages).find(([other]) => plain(other) === id)?.[1] ?? [])
+    return {columns: [{name: 'Sector', width: 'minmax(0,1.3fr)', cls: 'name'}, {name: summary.byRisk ? 'Risk per ship' : 'Ships lost', width: 'minmax(0,1.6fr)', cls: 'val'},
+        summary.byRisk ? {name: 'Ships lost', width: '5.4rem', cls: 'r'} : {name: 'Risk', width: '5.4rem', cls: 'r'}, {name: 'Main attacker', width: 'minmax(0,1fr)'}, {name: 'Hulls lost, Cr', width: '6.6rem', cls: 'r opt'}, {name: 'Ships there', width: '6rem', cls: 'r opt'}],
+      rows: list.map(row => {
+        const [[foe]] = sorted(row.attackers), lost = row.count.toLocaleString('en-US'), rate = row.rating ? times(row.rating) : muted('Not rated')
+        return {key: row.id, open: row === open, pick: () => pick('risk', row.id, row === open), title: ratingNote(row, traffic),
+          cells: [row.id, el('span', 'meter', el('b', '', summary.byRisk ? rate : lost), split(summary.size(row) / summary.peak, row.attackers)),
+            summary.byRisk ? lost : rate, who(foe, name(foe)), priced(row), row.present === undefined ? muted('–') : row.present < .5 ? 'Rarely any' : 'About ' + Math.round(row.present)],
+          note: [lost + ' lost', summary.byRisk ? 'mostly to ' + name(foe) : row.rating && times(row.rating) + ' the average risk'].filter(Boolean).join(' · ')}
+      }),
+      body: list.length && !ready ? [el('p', 'fine', 'Risk ratings appear after 15 minutes of traffic surveys.')] : [],
+      ...(open && {top: [el('h1', '', open.id), el('p', 'text', ratingNote(open, traffic))], rest: [
+        facts([['Hulls lost', worth(open)], open.cargo && ['Cargo lost', 'At least ' + compact(open.cargo) + ' on ' + count(open.laden, 'ship')], ['Traffic', presence(open)]]),
+        ranking('Who attacks', open.attackers), ranking('Who loses ships', open.owners),
+        near.length ? ranking('Shortages within a jump', new Map(near), {tint: () => '#ffca65', label: ware => ware, format: short}) : null]})}
   }
 
-  function attackerRow(row, peak) {
-    const places = sorted(row.sectors)
-    const node = el('div', 'riskRow', el('span', 'riskName', hex(color(row.id)), row.id === 'player' ? 'You' : fullName(row.id)),
-      el('span', 'riskValue', row.count.toLocaleString('en-US')), bar(row.count / peak, [[row.id, row.count]]),
-      el('span', 'riskFacts', (state.riskSector ? '' : 'Worst in ' + places[0][0] + ' (' + places[0][1] + ') · ') + worth(row)))
-    node.title = 'Victims: ' + people(row.owners, 8)
-    return node
+  function attackerPage(attackers) {
+    const id = picked('attacker', attackers.map(row => row.id)), open = attackers.find(row => row.id === id), peak = attackers[0]?.count
+    return {columns: [{name: 'Attacker', width: 'minmax(0,1.3fr)', cls: 'name'}, {name: 'Ships destroyed', width: 'minmax(0,1.6fr)', cls: 'val'}, {name: 'Worst in', width: 'minmax(0,1.2fr)', cls: 'wrap'}, {name: 'Hulls lost, Cr', width: '6.6rem', cls: 'r'}],
+      rows: attackers.map(row => {
+        const [[worst, n]] = sorted(row.sectors)
+        return {key: row.id, open: row === open, pick: () => pick('attacker', row.id, row === open),
+          cells: [who(row.id, row.id === 'player' ? 'You' : fullName(row.id)), meter(row.count.toLocaleString('en-US'), row.count / peak, color(row.id)), [worst + ' ', muted('· ' + n)], priced(row)],
+          note: 'Worst in ' + worst + ' (' + n + ') · ' + worth(row)}
+      }),
+      ...(open && {top: [el('p', 'kicker', who(id, id === 'player' ? 'You' : fullName(id))), el('h1', '', count(open.count, 'civilian ship') + ' destroyed'), el('p', 'text', worth(open)[0].toUpperCase() + worth(open).slice(1) + ' of hulls.')],
+        rest: [ranking('Where', open.sectors, {tint: () => color(id), label: place}), ranking('Whose ships', open.owners)]})}
   }
 
-  function wareRow(row, peak) {
-    const track = el('span', 'riskTrack'), fill = el('i')
-    fill.style.width = 100 * row.credits / peak + '%'
-    fill.style.background = '#8196ad'
-    track.append(fill)
-    return el('div', 'riskRow', el('span', 'riskName', row.id ?? 'Unidentified cargo'), el('span', 'riskValue', compact(row.credits)), track,
-      el('span', 'riskFacts', (row.amount ? row.amount.toLocaleString('en-US') + ' units on ' : 'On ') + count(row.ships, 'ship')))
+  function cargoPage(wares, total) {
+    const peak = wares[0]?.credits || 1
+    return {columns: [{name: 'Cargo', width: 'minmax(0,1.5fr)', cls: 'name'}, {name: 'Lost, Cr', width: 'minmax(0,1.8fr)', cls: 'val'}, {name: 'Units', width: '7rem', cls: 'r'}, {name: 'Ships', width: '5rem', cls: 'r'}],
+      rows: wares.map(row => ({key: 'ware/' + row.id, cells: [row.id ?? 'Unidentified cargo', meter(short(row.credits), row.credits / peak, '#8196ad'), row.amount ? row.amount.toLocaleString('en-US') : muted('–'), String(row.ships)],
+        note: (row.amount ? row.amount.toLocaleString('en-US') + ' units on ' : 'On ') + count(row.ships, 'ship')})),
+      body: total.count ? [el('p', 'fine', total.laden ? 'Cargo is known for ' + total.laden + ' of ' + count(total.count, 'ship') +
+        ', and only the most valuable ware on each.' : 'No cargo was recorded on these ships.')] : []}
   }
 
-  function empireRow(row) {
-    const [label, tint] = signals[row.signal]
-    const node = button('riskRow empireRow', () => filter(row.id),
-      el('span', 'riskName', row.id, row.here ? el('small', 'empireHere', 'You') : null),
-      el('span', 'riskValue', row.provisional ? row.ships ? count(row.ships, 'ship') + ' surveyed' : 'Awaiting counts'
-        : units(row.ships, row.stations) || 'No holdings recorded'),
-      ...empireFacts(row).map(text => el('span', 'riskFacts', text)))
-    node.dataset.key = row.id
-    node.style.setProperty('--signal', tint)
-    node.setAttribute('aria-label', [label, row.id, units(row.ships, row.stations), ...empireFacts(row)].join(' · '))
-    return node
-  }
-
-  function empireDetail(row, personal) {
-    const line = (label, value) => [el('dt', '', label), el('dd', '', value)]
+  function empireDetail(row, personal, warnings) {
     const roles = {fight: 'combat', trade: 'trade', mine: 'mining', salvage: 'salvage', build: 'construction', auxiliary: 'support', other: 'other'}
     const ships = Object.entries(row.roles).map(([key, n]) => n + ' ' + roles[key]).join(', ')
     const mismatch = personal.inventory && row.fresh && row.surveyedShips !== row.ships
     const patrols = Object.entries(row.there).map(([id, n]) => count(n, fullName(id) + ' warship') +
       (personal.foes[id] === 'warships' ? ' (targets military ships)' : '')).join(', ')
     const attacker = id => ['unknown', 'ownerless'].includes(id) ? 'attacker unknown' : fullName(id)
-    return el('dl', 'riskDetail empireDetail',
-      ...line('Control', row.owner ? fullName(row.owner) : 'Unknown'),
-      ...line('Fleet survey', row.fresh ? clock(row.observed) + ' · ' + (ships || 'No player ships seen') :
-        row.observed == null ? 'No reading' : 'Outdated · ' + clock(row.observed)),
-      ...(mismatch ? line('Counts differ', 'The ownership sweep counted ' + count(row.ships, 'ship') +
-        '. The separate fleet survey classified ' + row.surveyedShips + '. Location and docking status are unknown.') : []),
-      ...line('Hostiles', !row.fresh || personal.stamp == null ? 'Unknown' : patrols || 'None identified in this survey'),
-      ...(row.warships ? line('Proximity', 'Same sector. Distance and targets are unknown.') : []),
-      ...row.hits.flatMap(hit => line('Hit · ' + clock(hit.time), (hit.name || hit.asset) + ' (' + hit.code + ') · ' + attacker(hit.attacker))),
-      ...row.losses.flatMap(loss => line('Lost · ' + clock(loss.time), (loss.model || loss.asset) + ' (' + loss.code + ') · ' +
-        attacker(loss.attacker) + ' · ' + (loss.credits ? compact(loss.credits) : 'value unknown'))),
-      ...(row.destroyed ? line('Other losses', 'Civilian ships destroyed by ' + people(new Map(Object.entries(row.kills)))) : []))
+    const events = [...row.hits.map(hit => [hit.time, 'Hit: ' + (hit.name || hit.asset) + ' (' + hit.code + ') by ' + attacker(hit.attacker)]),
+      ...row.losses.map(loss => [loss.time, 'Lost: ' + (loss.model || loss.asset) + ' (' + loss.code + ') to ' + attacker(loss.attacker) + ', ' + (loss.credits ? compact(loss.credits) : 'value unknown')])].sort((a, b) => b[0] - a[0])
+    const [label, tint] = signals[row.signal], dot = el('i', 'dot')
+    dot.style.background = tint
+    return {top: [el('p', 'kicker', dot, label, row.here ? el('span', 'you', 'You are here') : null), el('h1', '', row.id), el('p', 'text', (units(row.ships, row.stations) || 'No property') + (row.provisional ? ' in the fleet survey.' : ' of yours.'))],
+      rest: [events.length ? section('What happened', el('ol', 'beats', ...events.map(([time, text]) => el('li', '', el('time', '', clock(time)), el('span', '', text))))) : null,
+        facts([['Hostiles', !row.fresh || personal.stamp == null ? 'Unknown' : patrols || 'None identified in this survey'],
+          row.warships && ['Distance', 'Same sector. Distance and targets are unknown.'],
+          ['Control', row.owner ? fullName(row.owner) : 'Unknown', row.enemy ? el('span', 'warn', ' · Hostile territory') : ''],
+          ['Your ships', row.fresh ? (ships || 'No player ships seen') + ' at ' + clock(row.observed) : row.observed == null ? 'No reading' : 'Outdated, from ' + clock(row.observed)],
+          mismatch && ['Counts differ', 'The ownership sweep counted ' + count(row.ships, 'ship') + '. The separate fleet survey classified ' + row.surveyedShips + '. Location and docking status are unknown.'],
+          row.destroyed && ['Other losses', 'Civilian ships destroyed by ' + sorted(new Map(Object.entries(row.kills))).map(([id, n]) => name(id) + ' ' + n).join(', ') + (row.lastTradeLoss != null ? ', latest at ' + clock(row.lastTradeLoss) : '')],
+          row.lost && ['Your losses', losses(row)]]),
+        warnings.length ? section('Trade warnings here', stories(warnings)) : null, links(link('Read its reports', () => pickSector(row.id), 'reports/' + row.id))]}
   }
 
-  function drawEmpire(sector) {
+  function empirePage() {
     const personal = data.stale ? {...data.risk.personal, stale: true} : data.risk.personal
-    if (!personal || personal.inventory == null) {
-      $('riskSummary').replaceChildren(el('p', '', 'Waiting for My Empire data from the companion.'))
-      return []
+    if (!personal || personal.inventory == null) return {lines: ['Waiting for My Empire data from the companion.']}
+    empire = empireSummary(personal)
+    const {total, groups} = empire, list = groups.flatMap(([, found]) => found), id = picked('empire', list.map(row => row.id)), open = list.find(row => row.id === id)
+    focus = id ?? ''
+    const holdings = units(total.ships, total.stations), recent = list.reduce((n, row) => n + row.hits.length, 0)
+    const warnings = open ? riskStories(data.riskReports ?? [], '', open.id).map(story) : []
+    const line = row => {
+      const [label, tint] = signals[row.signal], dot = el('i', 'dot'), told = empireFacts(row)
+      dot.style.background = tint
+      dot.title = label
+      const held = row.provisional ? row.ships ? count(row.ships, 'ship') + ' surveyed' : 'Awaiting counts' : units(row.ships, row.stations) || 'No holdings recorded'
+      return {key: row.id, open: row === open, pick: () => pick('empire', row.id, row === open), title: [label, ...told].join(' · '),
+        cells: [[dot, el('span', '', row.id), row.here ? el('span', 'you', 'You') : null], held, told[0] ?? muted('Nothing to report'), row.lost ? String(row.lost) : muted('–')], note: told[0]}
     }
-    empire = empireSummary(personal, sector)
-    const {total, selected, groups} = empire
-    const scope = el('div', 'riskScope', personal.stale ? 'Feed offline · last known' : personal.surveyed == null ? 'Awaiting fleet survey'
-      : 'Fleet survey ' + clock(personal.surveyed))
-    const standings = personal.stamp == null ? 'Standings unavailable' :
-      'Standings from save ' + clock(personal.stamp) + (personal.standingsOld ? ' · may have changed' : '')
-    const holdings = units(total.ships, total.stations)
-    const counts = personal.inventory ? holdings || 'No property recorded' :
-      (holdings ? holdings + ' in fleet survey · ' : '') + 'Awaiting property counts'
-    const recent = selected.reduce((n, row) => n + row.hits.length, 0)
-    const header = [scope, el('h3', 'empireTitle', recent ? count(recent, 'asset') + ' recently hit' : losses(total)),
-      ...(recent ? [el('p', '', losses(total))] : []),
-      el('p', 'empireHoldings', counts), el('p', personal.standingsOld || personal.stamp == null ? 'oldIntel' : '', standings)]
-    if (data.risk.first > data.time - Number(state.hours) * 3600) header.push(el('p', '', 'Loss records begin at ' + clock(data.risk.first)))
-    $('riskSummary').replaceChildren(...header, about('empire', 'Select a sector for ship roles and your loss records.',
-      'Sightings cover the whole sector. Distance and targets are unknown. Hits cover the last two minutes.') ?? '')
-    if (sector) {
-      const [row] = selected
-      return row ? [el('h4', 'riskGroup', signals[row.signal][0]), empireRow(row), empireDetail(row, personal)]
-        : [el('p', 'lossEmpty', 'No player property or incidents recorded here.')]
-    }
-    if (!groups.length) return [el('p', 'lossEmpty', 'No property or personal incidents recorded yet.')]
-    return groups.flatMap(([signal, rows]) => [el('h4', 'riskGroup', signals[signal][0]), ...rows.map(empireRow)])
+    const pack = (title, found) => found.length ? [{group: title}, ...found.map(line)] : []
+    return {scope: personal.stale ? 'Feed offline · last known' : personal.surveyed == null ? 'Awaiting fleet survey' : 'Fleet survey ' + clock(personal.surveyed),
+      title: recent ? count(recent, 'asset') + ' recently hit' : losses(total),
+      lines: [(personal.inventory ? holdings || 'No property recorded' : (holdings ? holdings + ' in fleet survey · ' : '') + 'Awaiting property counts') + (list.length ? ' in ' + count(list.length, 'sector') + '.' : '.'), recent ? losses(total) + '.' : null],
+      about: [personal.stamp == null ? 'Standings unavailable until GalNet News reads a save.' : 'Standings from save ' + clock(personal.stamp) + (personal.standingsOld ? '. They may have changed.' : '.'),
+        'Sightings cover the whole sector. Distance and targets are unknown. Hits cover the last two minutes.', data.risk.first > data.time - Number(state.hours) * 3600 && 'Loss records begin at ' + clock(data.risk.first) + '.'],
+      columns: [{name: 'Sector', width: 'minmax(0,1.3fr)', cls: 'name'}, {name: 'Your property', width: 'minmax(0,.9fr)', cls: 'val'}, {name: 'What is known', width: 'minmax(0,2fr)', cls: 'opt'}, {name: 'Lost', width: '4rem', cls: 'r opt'}],
+      rows: [...pack('Needs a look', groups.filter(([key]) => URGENT.includes(key)).flatMap(([, found]) => found)), ...pack('Quiet', groups.filter(([key]) => !URGENT.includes(key)).flatMap(([, found]) => found))],
+      none: 'No property or personal incidents recorded yet.', ...(open && empireDetail(open, personal, warnings))}
   }
 
-  let data = null
+  const story = item => storyRow(item, {action: () => openAt(plain(item.location), item.id), detail: count(item.facts.ships, 'ship')})
+  let data = null, last = null
   function draw(next) {
     data = next
-    const {channel, hours, riskSector: sector, riskRank: rank} = state, view = viewed()
+    const {channel, hours, riskSector, riskRank: rank} = state, view = viewed(), personal = view === 'empire', sector = personal ? '' : riskSector
     for (const node of $('riskViews').children) node.setAttribute('aria-pressed', node.dataset.view === view)
-    const personal = view === 'empire'
-    $('riskViews').hidden = personal
-    $('riskHead').textContent = personal ? 'Local trade warnings' : 'Trade warnings'
+    $('riskControls').hidden = personal
     const ready = !!data.risk?.traffic.ready
-    $('riskRank').hidden = view !== 'sector' || !ready || !!sector
+    $('riskSort').hidden = view !== 'sector' || !ready || !!sector
+    $('risk').setAttribute('aria-label', personal ? 'My Empire' : 'Trade risk')
     if (!data.risk) {
       summary = empire = null
-      $('riskStories').replaceChildren()
-      changed('riskStories', null)
-      if (!changed('risk', data === demo)) return
-      $('riskSummary').replaceChildren(el('p', 'lossEmpty', data === demo ? 'Trade risk needs a live game.' : 'Waiting for trade data…'))
-      return $('riskList').replaceChildren()
+      if (changed('risk', [data === demo, personal])) write('risk', {lines: [data === demo ? 'This page needs a live game.' : 'Waiting for trade data…']}, {moved: true})
+      return
     }
-    if (changed('risk', [data.run, data.stale, hours, data.risk, channel, sector, rank, view])) {
-      summary = riskSummary(data.risk, {channel, sector, rank})
-      empire = null
-      const {total, sectors, attackers, wares} = summary
-      const list = $('riskList')
-      const focused = list.contains(document.activeElement) && document.activeElement.dataset.key
-      const start = data.time - Number(hours) * 3600, since = clock(data.risk.traffic.since)
-      const parts = [], more = about('risk', ready && '1× is the average risk for a civilian ship in the galaxy. 10× means that ships there are destroyed ten times as often, measured since ' + since + '.',
-        'Bars show who attacked.', coverage(data.risk.traffic, hours) + '.', channel && 'Ratings cover the civilian ships of all factions.')
-      if (data.risk.first > start) parts.push(el('div', 'riskScope', 'Records start ' + clock(data.risk.first)))
-      if (total.count) {
-        const [[foe, n]] = sorted(total.attackers)
-        parts.push(el('h3', '', count(total.count, 'ship') + ' lost'), el('p', '', worth(total)[0].toUpperCase() + worth(total).slice(1) +
-          ' of hulls' + (total.cargo ? ' and at least ' + compact(total.cargo) + ' of cargo' : '')),
-          el('p', '', (n * 2 > total.count ? 'Most fell to ' : 'The main attacker was ') + (foe === 'player' ? 'you' : fullName(foe)) + ' (' + n + ')'))
-      }
-      $('riskSummary').replaceChildren(...parts, more)
-      let rows
-      if (personal) rows = drawEmpire(sector)
-      else if (view === 'attacker') rows = attackers.map(row => attackerRow(row, attackers[0].count))
-      else if (view === 'ware') {
-        rows = wares.map(row => wareRow(row, wares[0].credits))
-        if (total.count) rows.push(el('p', 'riskNote', total.laden ? 'Cargo is known for ' + total.laden + ' of ' + count(total.count, 'ship') +
-          ', and only the most valuable ware on each.' : 'No cargo was recorded on these ships.'))
-      } else if (sector) rows = sectors.filter(row => row.id === sector).flatMap(row => [sectorRow(row), sectorDetail(row)])
-      else {
-        rows = sectors.map(sectorRow)
-        if (rows.length && !ready) rows.push(el('p', 'riskNote', 'Risk ratings appear after 15 minutes of traffic surveys.'))
-      }
-      if (!total.count && !personal) rows = [el('p', 'lossEmpty', 'No civilian ships lost here in ' + span(hours) + '.')]
-      list.replaceChildren(...rows)
-      if (focused) [...list.querySelectorAll('button')].find(b => b.dataset.key === focused)?.focus({preventScroll: true})
-    }
-    const local = new Set(empire?.rows.map(r => r.id))
-    const pool = (data.riskReports ?? []).filter(s => !personal || sector || local.has(plain(s.location)))
-    const faction = personal ? '' : channel
-    const stories = riskStories(pool, faction, sector)
-    $('riskHead').hidden = $('riskStories').hidden = personal && !stories.length
-    if (!changed('riskStories', [stories, faction, sector, view])) return
-    $('riskStories').replaceChildren(...(stories.length ? stories.map(item => storyRow(item, {
-      detail: count(faction ? item.facts.lossesByOwner[faction].ships : item.facts.ships,
-        faction ? blocs[faction][0] + ' ship' : personal ? 'civilian ship' : 'ship')}))
-      : [el('p', 'lossEmpty', 'No trade warnings here in ' + span(hours) + '.')]))
+    if (!changed('risk', [data.run, data.stale, hours, data.risk, data.riskReports, channel, sector, rank, view, state.picks, narrow.matches])) return
+    const spot = [view, sector].join('|'), moved = spot !== last
+    last = spot
+    summary = riskSummary(data.risk, {channel, sector, rank})
+    empire = null
+    focus = sector
+    if (personal) return write('risk', empirePage(), {moved, key: view})
+    const {total, sectors, attackers, wares} = summary, start = data.time - Number(hours) * 3600, [[foe, n] = []] = sorted(total.attackers)
+    const page = view === 'attacker' ? attackerPage(attackers) : view === 'ware' ? cargoPage(wares, total) : sectorPage(sectors, sector, ready)
+    // The warnings follow the open sector or attacker.
+    const local = riskStories((data.riskReports ?? []).filter(s => view !== 'attacker' || s.facts.attacker === state.picks.attacker || !state.picks.attacker), channel, view === 'sector' ? focus : sector)
+    if (local.length && (page.top || view === 'ware')) page.rest = [...page.rest ?? [], section('Trade warnings', stories(local.map(story)))]
+    write('risk', {...page, title: total.count ? count(total.count, 'civilian ship') + ' lost' : 'No civilian ships lost',
+      lines: [total.count ? worth(total)[0].toUpperCase() + worth(total).slice(1) + ' of hulls' + (total.cargo ? ' and at least ' + compact(total.cargo) + ' of cargo' : '') + '. ' +
+        (n * 2 > total.count ? 'Most fell to ' : 'The main attacker was ') + (foe === 'player' ? 'you' : fullName(foe)) + '.' : null],
+      scope: data.risk.first > start ? 'Records start ' + clock(data.risk.first) : null,
+      about: [ready && '1× is the average risk for a civilian ship in the galaxy. 10× means that ships there are destroyed ten times as often, measured since ' + clock(data.risk.traffic.since) + '.',
+        'Bars show who attacked.', coverage(data.risk.traffic, hours) + '.', channel && 'Ratings cover the civilian ships of all factions.'],
+      none: 'No civilian ships lost here in ' + span(hours) + '.'}, {moved, key: view})
   }
 
   return {
-    draw, filter,
-    // Readings follow the panel, so the map always matches the list beside it.
+    draw, filter, focus: () => focus,
+    // Readings follow the page, so the map always matches the list beside it.
     reading(sector) {
       if (viewed() === 'empire') {
         const row = empire?.rows.find(r => r.id === sector)
@@ -360,11 +326,11 @@ export function riskPanel({$, el, button, hex, changed, state, render, storyRow,
       const row = summary?.sectors.find(r => r.id === sector)
       return row ? riskReading(row, summary) : null
     },
-    key: () => viewed() === 'empire' ? ['empire', empire?.rows]
-      : summary && [state.riskRank, state.riskSector, summary.sectors.map(r => [r.id, r.count, r.rating, [...r.attackers]])],
+    key: () => [focus, viewed() === 'empire' ? empire?.rows
+      : summary && [state.riskRank, state.riskSector, summary.sectors.map(r => [r.id, r.count, r.rating, [...r.attackers]])]],
     hint: () => !summary ? 'Waiting for trade data.'
       : viewed() === 'empire' ? 'Circle size shows holdings. Red for recent hits, orange for hostiles, yellow for trade warnings.'
       : !summary.sectors.length ? 'No civilian ships lost in ' + span(state.hours) + '.'
-      : 'Larger circles mean ' + (summary.byRisk ? 'more risk per ship' : 'more civilian ships lost') + '. Color shows the main attacker. Select a sector to filter.'
+      : 'Larger circles mean ' + (summary.byRisk ? 'more risk per ship' : 'more civilian ships lost') + '. Color shows the main attacker.'
   }
 }

@@ -484,7 +484,7 @@ def _notes(state, facts, forces, links, names):
     if facts["targetCredits"] and facts["ships"] + facts["stations"] == 0:
         notes.append(f"Everything hit was worth an estimated {money(facts['targetCredits'])}. That is not a measure of damage.")
     if facts["stations"]:
-        notes.append("Station estimates reflect observed asset values and may exclude destroyed modules.")
+        notes.append("Station estimates use the highest value recorded during the attack.")
     if state["unpriced"]:
         notes.append(f"No valuation was available for {state['unpriced']} of the destroyed assets.")
     return notes
@@ -538,6 +538,44 @@ def restore_fights(db, run, fingerprint, stamp):
                       SELECT ?,recorded,?,?,?,?,2 FROM save_editions WHERE fingerprint=?""",
                    (run, e["time"], e["kind"], e["code"], json.dumps(e), fingerprint))
     return True
+
+
+def revalue_fights(db, run):
+    """Bring fights that can still grow in line with the loss ledger after its values were corrected."""
+    def gained(e):
+        row = db.execute("SELECT credits FROM war_log WHERE run=? AND code=? AND time=?", (run, e["code"], e["time"])).fetchone()
+        return max(0, row[0] - e["credits"]) if row else 0
+
+    # Losses that are still waiting to join their fight.
+    for key, raw in db.execute("SELECT id, after_value FROM events WHERE run=? AND kind='loss' AND pending=2", (run,)).fetchall():
+        e = json.loads(raw)
+        if gain := gained(e):
+            db.execute("UPDATE events SET after_value=? WHERE id=?", (json.dumps(dict(e, credits=e["credits"] + gain)), key))
+    for table in ("engagements", "recent_fights"):
+        for sector, raw in db.execute(f"SELECT sector, state FROM {table} WHERE run=?", (run,)).fetchall():
+            state, changed = json.loads(raw), False
+            for e in [e for side in state.get("forces", {}).values() for e in side["lost"]]:
+                gain = gained(e)
+                if not gain:
+                    continue
+                current, unpriced, changed = e["time"] >= state["periodStart"], not e["credits"], True
+                e["credits"] += gain
+                state["totals"][e["owner"]] = state["totals"].get(e["owner"], 0) + gain
+                state["unpriced"] -= unpriced
+                if current:
+                    state["periodCredits"] += gain
+                    state["periodUnpriced"] -= unpriced
+                if "waveStart" in state and e["time"] < state["waveStart"]:
+                    state["priorCredits"] += gain
+                if "announced" in state:
+                    state["announced"] += gain  # A corrected value is not an escalation.
+                for key in ("highest", "site", "capital"):
+                    if state.get(key) and state[key]["code"] == e["code"]:
+                        state[key]["credits"] = e["credits"]
+                if e["credits"] > state["highest"]["credits"]:
+                    state["highest"] = dict(e, shipClass=f"ship_{e['size']}") if e["size"] else e
+            if changed:
+                db.execute(f"UPDATE {table} SET state=? WHERE run=? AND sector=?", (json.dumps(state), run, sector))
 
 
 def _report(db, run, state, stamp, ongoing, tag, names):

@@ -5,6 +5,7 @@ import zlib
 
 import combat
 import newsroom
+import war
 from test_story_updates import loss, NAMES
 
 
@@ -78,6 +79,41 @@ class SavedCopyTests(unittest.TestCase):
         self.db.execute("DELETE FROM events")
         old, = self.desk.edition()["news"]
         self.assertEqual(old["facts"]["capitals"], 1)
+
+    def test_an_older_report_shows_corrected_values_without_changing_the_archive(self):
+        def siege(t, credits, kind="hit"):
+            return loss(t, kind=kind, code="STA-001", asset="station", name="XEN Wharf", credits=credits)
+        self.events([siege(10, 40_000_000), siege(100, 500_000), siege(110, 500_000, "loss"), loss(120)])
+        self.publish(480)
+        self.db.execute("UPDATE articles SET original=json_set(original, '$.copyVersion', 3)")
+        for code, time, credits in (("STA-001", 110, 500_000), ("120", 120, 1_000_000)):
+            war.log(self.db, "before", loss(time, code=code, credits=credits, asset="station" if credits < 1e6 else "ship"))
+        stored = self.db.execute("SELECT original FROM articles").fetchone()[0]
+        before, = self.desk.edition()["news"]
+        self.assertEqual(before["facts"]["credits"], 1_500_000)
+        war.recover_values(self.db, "before")
+        self.desk._forget_copy()
+        shown, = self.desk.edition()["news"]
+        self.assertEqual(shown["facts"]["byOwner"], {"xenon": 41_000_000})
+        self.assertEqual(shown["facts"]["costliestAsset"]["credits"], 40_000_000)
+        self.assertIn("41 million Cr", shown["body"])
+        self.assertEqual(shown["title"], before["title"])
+        self.assertEqual(self.db.execute("SELECT original FROM articles").fetchone()[0], stored)
+
+    def test_a_small_battle_shows_corrected_values_too(self):
+        self.events([loss(10 + n, kind="hit", code=f"T{n}", credits=900_000) for n in range(5)]
+                    + [loss(20, kind="hit", code="T0", credits=600_000), loss(30, code="T0", credits=600_000)])
+        self.publish(420)
+        self.db.execute("UPDATE articles SET original=json_set(original, '$.copyVersion', 3)")
+        war.log(self.db, "before", loss(30, code="T0", credits=600_000))
+        before, = self.desk.edition()["news"]
+        self.assertEqual((before["tag"], before["facts"]["byOwner"]), ("Battle", {"xenon": 600_000}))
+        war.recover_values(self.db, "before")
+        self.desk._forget_copy()
+        shown, = self.desk.edition()["news"]
+        self.assertEqual(shown["facts"]["byOwner"], {"xenon": 900_000})
+        self.assertEqual(shown["facts"]["credits"], before["facts"]["credits"])
+        self.assertIn("900,000 Cr", shown["body"])
 
     def test_frozen_lead_survives_a_later_revision_on_an_abandoned_branch(self):
         latest = self.save_fight()

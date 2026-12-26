@@ -97,3 +97,13 @@ export function chart(tools, {trend, id, range, tint, name, format, missing}) {
     el('div', 'span', el('time', '', clock(start)), el('time', '', clock(end))))
   return node
 }
+
+// The chart, with a note on where its line begins and why it can have gaps.
+export function history(tools, options, gaps) {
+  const node = chart(tools, options)
+  if (!node) return []
+  const readings = points(options.trend, options.id), first = known(readings)[0][0], notes = []
+  if (first > options.range[0] + 900) notes.push('Comparable readings start at ' + clock(first) + '.')
+  if (readings.some(([t, v]) => t > first && v == null)) notes.push(gaps)
+  return notes.length ? [node, tools.el('p', 'fine', notes.join(' '))] : [node]
+}

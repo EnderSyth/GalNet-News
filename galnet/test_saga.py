@@ -3,6 +3,7 @@ import json
 import unittest
 
 import collection
+import rewrite
 import saga
 import war
 from newsroom import Newsroom
@@ -109,6 +110,28 @@ class SagaTests(unittest.TestCase):
         self.assertEqual(public["timeline"], raw["facts"]["timeline"])
         self.assertNotIn("survey", json.dumps(public))
         self.assertNotIn("warships there", json.dumps(public))
+
+    def test_editor_uses_the_surveyed_copy_and_preserves_the_public_one(self):
+        story = self.battle()
+        key = story["id"]
+        self.db.execute("UPDATE articles SET model='edit',status='pending' WHERE id=?", (key,))
+
+        def generate(model, packet):
+            self.assertEqual(packet["current"]["body"], story["body"])
+            self.assertEqual(packet["current"]["title"], story["title"])
+            self.assertNotIn("public", json.dumps(packet))
+            self.assertIn("wave", packet["current"]["coverage"])
+            self.assertIn(story["facts"]["timeline"][0]["text"], " ".join(packet["support"]))
+            return dict(title=story["title"], body=story["body"])
+
+        self.assertTrue(rewrite.rewrite_one(self.db, "edit", generate))
+        self.db.execute("DELETE FROM collection_history")
+        self.desk._forget_copy()
+        item = self.report()
+        self.assertEqual(item["status"], "rewritten")
+        self.assertEqual(item["original"], {k: story[k] for k in ("title", "body")})
+        for k in ("public", "timeline", "lossesByOwner"):
+            self.assertEqual(item["facts"][k], story["facts"][k])
 
     def test_no_surveys_no_story(self):
         story = self.battle(surveys=False)
@@ -261,7 +284,7 @@ class SagaTests(unittest.TestCase):
         title, body, rows = self.tale(gone, wrecks(30, 5))
         self.assertEqual(title, "Paranid defenders hold Reef as Holy Order losses reach 30 ships")
         self.assertIn("still has 48 warships in Reef", body)
-        self.assertIn("The attacking fleet is gone.", body)
+        self.assertIn("The latest survey found no Holy Order warships there.", body)
         self.assertIn("Holy Order fleet has left, with 50 defenders still there.", rows)
         title, _, _ = self.tale(gone, wrecks(10, 25))
         self.assertEqual(title, "Paranid defenders outlast Holy Order assault at Reef but lose 25 ships")

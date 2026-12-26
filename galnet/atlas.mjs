@@ -2,28 +2,18 @@
 // World units match the galaxy panel: y points down and neighbouring clusters are 15 to 17 units apart.
 // Positions inside a sector are in km with north up, and each sector is scaled to fill its own hexagon.
 
-import {plain} from './feed.mjs'
+import {plain, color} from './feed.mjs'
 
 const FILL = .8  // Share of the hexagon that a sector's contents may use. The rest holds the name.
 const STRETCH = 1.6  // Stations may widen a sector's frame by this much. Beyond it they sit at the edge.
 export const YOURS = 'player'
 
-// X4 9.00 default holomap colors. Sector ownership and player relations are distinct.
-const borders = {
-  alliance: '#660066', antigone: '#0095ff', argon: '#0069b3', boron: '#4db5ff',
-  buccaneers: '#006466', court: '#ffbf00', civilian: '#c0c0c0', criminal: '#b30000',
-  fallensplit: '#ff9999', freesplit: '#ff8b00', hatikvah: '#00f9ff', holyorder: '#ff99ff',
-  holyorderfanatic: '#660000', kaori: '#ffb966', khaak: '#ff00ff', loanshark: '#b38600',
-  ministry: '#006600', ownerless: '#c0c0c0', paranid: '#b300b3', pioneers: '#00afb3',
-  player: '#4dff4d', scaleplate: '#666600', scavenger: '#003c66', smuggler: '#b30000',
-  split: '#b36100', teladi: '#b3b300', terran: '#99d5ff', trinity: '#ffccff',
-  visitor: '#ffff00', yaki: '#ff4d4d', xenon: '#b30000'
-}
-export const territoryColor = id => borders[id] ?? '#59636c'
+// Sectors have the same faction colors as every other page. Ships show how they stand toward the player, in the colors of X4's own map.
+export const territoryColor = id => !id ? '#59636c' : id === 'ownerless' ? '#53657b' : color(id)
 export function contactColor(item, factionColors = false, aboard = false) {
   if (aboard) return '#ccffcc'
   if (item.owner === YOURS || item.stance === 'own') return '#4dff4d'
-  if (factionColors && borders[item.owner]) return borders[item.owner]
+  if (factionColors && item.owner) return territoryColor(item.owner)
   if (item.stance === 'hostile' || (!item.stance && ['xenon', 'khaak'].includes(item.owner))) return '#ff0000'
   return item.stance === 'enemy' ? '#ff9999' : '#0095ff'
 }

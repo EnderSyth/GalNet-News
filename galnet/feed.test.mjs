@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {amount, demo, edition, validFrame, articleNote, exactFigures, blocs, color, compact, lossSummary, lossStories, lossSegments,
+import {amount, demo, edition, validFrame, articleNote, exactFigures, blocs, color, compact, lossSummary, lossStories, lossSegments, campaignStats, involved,
   figure, sectorsOf, nearbyReports, stance, relationSummary, worth, kind, storyColor, footing, footingSummary, belligerents, withoutIntel, performanceNote, coverage, sectorTally} from './feed.mjs'
 
 test('a profile sector without map coordinates skips distance sorting', () => {
@@ -318,6 +318,53 @@ test('new report types keep their figures', () => {
   assert.equal(kind({tag: 'Intel', facts: {}}), 'Intelligence')
 })
 
+test('campaign losses scale to the largest side even if control never changes', () => {
+  const item = {tag: 'Contest', channels: ['xenon', 'teladi'], facts: {parties: ['freesplit', 'teladi', 'xenon'],
+    tenure: [['xenon', 1, 900]], credits: 40043344, shipLosses: {
+      xenon: {ships: 2, military: 2, civil: 0, credits: 832697, models: {'M fighter': 2}},
+      teladi: {ships: 10, military: 5, civil: 5, credits: 12164013, models: {Fighter: 5, Trader: 5}},
+      freesplit: {ships: 15, military: 4, civil: 11, credits: 27046634, models: {Buffalo: 1, Other: 14}}}}}
+  assert.equal(figure(item), null)
+  const stats = campaignStats(item)
+  assert.equal(stats.peak, 15)
+  assert.equal(stats.total, '27 ships lost')
+  assert.equal(stats.value, '40M Cr')
+  assert.equal(stats.unknown, false)
+  assert.deepEqual(stats.sides.map(s => s.id), ['freesplit', 'teladi', 'xenon'])
+  assert.equal(stats.sides[2].models, 'M fighter × 2')
+  assert.deepEqual(involved(item), ['freesplit', 'teladi', 'xenon'])
+  assert.equal(campaignStats({tag: 'Contest', facts: {}}), null)
+})
+
+test('campaign surveys distinguish no observed warships from missing readings and unknown outcomes', () => {
+  const item = {tag: 'Contest', facts: {assaults: [
+    {start: 60, end: 600, attacker: 'teladi', outcome: 'retreat', reason: 'expired', lost: 5,
+      before: {time: 58, counts: {xenon: 32}}, peak: {time: 122, counts: {teladi: 4, xenon: 32}},
+      during: {time: 580, counts: {teladi: 0, xenon: 30}}},
+    {start: 1100, attacker: 'teladi', during: {time: 1110, counts: {xenon: 27}}}
+  ]}}
+  const {sides, assaults} = campaignStats(item)
+  assert.equal(sides.length, 0)
+  assert.match(assaults[0].text, /Withdrew before establishing a station · 5 ships lost/)
+  assert.equal(assaults[0].surveys[2].counts, 'Teladi 0 · Xenon 30')
+  assert.equal(assaults[1].surveys.length, 1)
+  assert.equal(assaults[1].text, 'Attack ordered')
+})
+
+test('hidden intelligence selects only public ship figures and discards private survey data', () => {
+  const side = {ships: 1, civil: 0, military: 0, credits: 0, unpriced: 1, models: {Unidentified: 1}}
+  const item = {tag: 'Contest', channels: ['argon', 'xenon'], creditLabel: '100M Cr', facts: {
+    parties: ['xenon', 'argon'], shipLosses: {xenon: side}, assaults: [{attacker: 'xenon', start: 0}],
+    public: {parties: ['argon'], channels: ['argon'], credits: 0, unpriced: 1, shipLosses: {argon: side}}}}
+  const [publicItem] = withoutIntel([item])
+  assert.doesNotMatch(JSON.stringify(publicItem), /xenon|assaults|100M/)
+  const stats = campaignStats(publicItem)
+  assert.equal(stats.value, 'Unpriced')
+  assert.equal(stats.unknown, true)
+  assert.equal(stats.sides[0].unknown, 1)
+  assert.deepEqual(stats.assaults, [])
+})
+
 test('a contested sector shows who held it and can be told without intelligence', () => {
   const report = (id, tag, time) => ({id, tag, time, location: 'Reef', title: tag, body: '', channels: []})
   const story = {id: 9, tag: 'Contest', time: 9000, location: 'Reef', title: 'Argon attacks', body: 'Secret plan', original: {title: 'Draft'},
@@ -339,6 +386,20 @@ test('a contested sector shows who held it and can be told without intelligence'
   assert.deepEqual(withoutIntel(ranked), ranked)
 })
 
+test('hidden intelligence cannot retain private model copy or expose it through Read original', () => {
+  const report = {title:'Private headline', body:'Private movements', editor:'Private editor', status:'rewritten',
+    original:{title:'Private plans', body:'Private forces'}, facts:{public:{title:'Public headline'}}}
+  for (const tag of ['Contest', 'Losses', 'Territory']) {
+    const [publicCopy] = withoutIntel([{...report, tag}])
+    assert.equal(publicCopy.title, 'Public headline')
+    assert.equal(publicCopy.status, 'original')
+    assert.equal(publicCopy.original, undefined)
+    assert.doesNotMatch(JSON.stringify(publicCopy), /Private/)
+  }
+  assert.deepEqual(withoutIntel([{...report, tag:'Intel'}]), [])
+  assert.equal(withoutIntel([{...report, tag:'War', facts:{}}])[0].body, report.body)
+})
+
 test('hidden intelligence turns a battle told from fleet surveys back into its report of the losses', () => {
   const battle = {id: 1, tag: 'Losses', time: 9000, title: 'Paranid outnumbered 2 to 1', body: '34 warships', notes: ['Surveys'], location: 'Reef',
     facts: {start: 60, credits: 5, stations: 1, timeline: [{time: 1, text: '34 warships'}],
@@ -348,6 +409,10 @@ test('hidden intelligence turns a battle told from fleet surveys back into its r
   assert.deepEqual([shown.id, shown.time, shown.facts.credits, shown.facts.stations], [1, 9000, 5, 1])
   assert.equal(shown.facts.timeline[0].text, 'A station fell')
   assert.doesNotMatch(JSON.stringify(shown), /warships|outnumbered|Surveys/)
+  const [edited] = withoutIntel([{...battle, status: 'rewritten', original: {title: battle.title, body: battle.body}}])
+  assert.equal(edited.status, 'original')
+  assert.equal(edited.original, undefined)
+  assert.doesNotMatch(JSON.stringify(edited), /warships|outnumbered|Surveys/)
   assert.equal(battle.title, 'Paranid outnumbered 2 to 1')
   // The same battle inside a war report, and a takeover that counts the attempts before it.
   const [war] = withoutIntel([{id: 2, tag: 'War', facts: {}, dispatches: [battle, {id: 3, tag: 'Intel'}]}])
