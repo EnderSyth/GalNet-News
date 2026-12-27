@@ -24,19 +24,25 @@ Under **Economy**, **Wares** shows what stations are missing, who makes it and w
 
 ## Screenshots
 
-**The battle for Family Zhin.** After nearly five hours of attacks, Zyarth still holds the sector. The report traces the heaviest assault minute by minute and shows where the Xenon lost 242 ships.
+**A third Argon wave reaches Hatikvah’s Choice I.** Nearly six hours into the battle, 16 Argon warships face a single Xenon ship. The front page traces all three waves and shows what each side lost.
 
-[![GalNet News front page with the battle timeline, Family Zhin highlighted on the map and a comparison of wartime losses](design/screenshots/reports.png)](design/screenshots/reports.png)
+[![GalNet News 1.16 front page with a battle timeline, ship losses and Hatikvah’s Choice I highlighted on the map](design/screenshots/reports.png)](design/screenshots/reports.png)
 
-| Fleet strength | Trade opportunities |
+These screenshots show GalNet News 1.16 replaying recorded game data. Player names have been changed. Select any image to see it at full size.
+
+| Fleets | Wars |
 | --- | --- |
-| [![Combat ships by faction and size, with concentrations of warships on the map](design/screenshots/strength.png)](design/screenshots/strength.png) | [![Station shortages ranked by estimated value, with demand marked in green](design/screenshots/opportunities.png)](design/screenshots/opportunities.png) |
-| Compare fleets by ship size and see where each faction has massed its warships. | Look up a ware, find stations running short and check the risk in each sector. |
-| **Faction profiles** | **Galaxy map** |
-| [![Teladi Company profile showing its wars, shortages and 20 sectors highlighted in yellow](design/screenshots/profile.png)](design/screenshots/profile.png) | [![Full galaxy map with gate connections and sectors ranked by report count](design/screenshots/galaxy.png)](design/screenshots/galaxy.png) |
-| Pick a faction to follow its wars, economy, territory and latest reports. | Select a sector to read its reports. In a live game, zoom in to see ships and stations you can detect. |
-
-These screenshots show the earlier 1.15 layout in a replay of one game session. Version 1.16 reorganizes the pages and adds new economy views. The replay has no live ship positions. Select any image to see it full size.
+| [![Combat ships by size and faction, with the Xenon fleet trend and its largest concentrations](design/screenshots/strength.png)](design/screenshots/strength.png) | [![Zyarth and Xenon losses, replacements and the sectors where they fought](design/screenshots/wars.png)](design/screenshots/wars.png) |
+| Compare fleet sizes, including docked ships, and see where the largest forces are gathering. | Follow a war across sectors and compare how quickly each side replaces its losses. |
+| **Wares** | **Factories** |
+| [![Advanced Electronics shortages at 19 stations and the factions producing the ware](design/screenshots/opportunities.png)](design/screenshots/opportunities.png) | [![Operating status of 2,500 production lines and the Teladi factories short of Sunrise Flowers](design/screenshots/factories.png)](design/screenshots/factories.png) |
+| Find stations short of Advanced Electronics and see which factories can supply them. | See how a shortage of Sunrise Flowers holds up production of Medical Supplies and Nostrop Oil. |
+| **Trade balance** | **Faction profiles** |
+| [![Faction trade balances and the Teladi Company’s trading partners](design/screenshots/trade-balance.png)](design/screenshots/trade-balance.png) | [![Teladi Company profile with fleet and shortage trends, wars and territory](design/screenshots/profile.png)](design/screenshots/profile.png) |
+| Compare purchases and sales at average ware prices, then check who trades with whom. | Track changes in the Teladi fleet and economy alongside the faction’s wars and territory. |
+| **Galaxy map** | **Sector map** |
+| [![Galaxy map with faction colors, report markers and Argon Prime selected](design/screenshots/galaxy.png)](design/screenshots/galaxy.png) | [![Argon Prime with visible ships, seven known stations, gates and a highway](design/screenshots/sector.png)](design/screenshots/sector.png) |
+| Find a sector, check who holds it and open its reports. | Zoom into Argon Prime to see the ships and stations your sensors picked up. |
 
 ## Requirements
 
