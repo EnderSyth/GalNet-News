@@ -28,7 +28,7 @@ Under **Economy**, **Wares** shows what stations are missing, who makes it and w
 
 [![GalNet News 1.16 front page with a battle timeline, ship losses and Hatikvah’s Choice I highlighted on the map](design/screenshots/reports.png)](design/screenshots/reports.png)
 
-These screenshots show GalNet News 1.16 replaying recorded game data. Player names have been changed. Select any image to see it at full size.
+These screenshots show GalNet News 1.16 replaying recorded game data. Select any image to see it at full size.
 
 | Fleets | Wars |
 | --- | --- |
