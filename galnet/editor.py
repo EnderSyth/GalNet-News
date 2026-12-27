@@ -13,13 +13,18 @@ import time
 
 if __package__:
     from . import editor_evidence, editor_research
-    from .editor_cli import Unavailable
+    from .editor_cli import MissingStructuredOutput, Unavailable
 else:
     import editor_evidence, editor_research
-    from editor_cli import Unavailable
+    from editor_cli import MissingStructuredOutput, Unavailable
 
 WORKERS = 2
 REFRESH_SECONDS = 5 * 60
+INITIAL_PAUSE = 60
+MAX_PAUSE = 30 * 60
+# An outdated article gives way to the regular text if its replacement takes longer than this.
+HOLD_SECONDS = 2 * REFRESH_SECONDS
+TRIES = 3
 CACHE_VERSION = 4
 LOG = logging.getLogger("frontpage")
 
@@ -41,7 +46,8 @@ FOCUS = {
     "Shipping": "Lead with civilian shipping risk and the most affected routes.",
     "War": "Cover the wider war between these factions across sectors. Leave local blow-by-blow details to battle coverage.",
     "Battle": "Explain what happened in this engagement and how it compares with earlier fighting here.",
-    "Losses": "Find a local turning point or significant ship loss. Leave wider war totals to war coverage.",
+    "Losses": "In one short sentence say who holds the sector, if anyone, and how each side's losses compare over the whole "
+              "battle. Choose any angle and headline that fit this result. Leave wider war totals to war coverage.",
     "Shortage": "Explain what changed for this ware and which stations or industries are affected.",
     "Construction": "Cover the new capacity or launches and their significance for the owner.",
 }
@@ -53,20 +59,16 @@ def milestone(item):
     sides = f.get("shipLosses") or f.get("sides") or {}
     ships = f.get("ships", sum(side["ships"] for side in sides.values()))
     price = f.get("destroyedCredits", f.get("credits", 0))
-    decisive = {k: f.get(k) for k in ("capitals", "ongoing", "sectorOwner", "phase", "changes", "trend",
-                                     "recovered", "launched", "openings", "current_status", "waves", "events")}
+    decisive = {k: f.get(k) for k in ("capitals", "changes", "trend", "launched", "openings", "waves", "events")}
+    decisive["verdict"] = verdict(item)
     if item["tag"] != "Shortage":
         decisive.update(stations=f.get("stations"), current=f.get("current"))
     if sides:
         decisive["targets"] = {k: (s.get("capitals"), s.get("stations")) for k, s in sides.items()
                                if s.get("capitals") or s.get("stations")}
-    if f.get("outcome"):
-        decisive["outcome"] = [f["outcome"].get(k) for k in ("kind", "winner", "loser")]
     # A running ownership span gets a new endpoint for each loss.
     if f.get("tenure"):
         decisive["tenure"] = [v[:2] for v in f["tenure"]]
-    if f.get("assaults"):
-        decisive["assaults"] = [(a["attacker"], a["start"], a["outcome"]) for a in f["assaults"]]
     return fingerprint(decisive), ships, price
 
 
@@ -75,15 +77,49 @@ def significant(before, after):
             or abs(after[2] - before[2]) >= max(1_000_000, before[2] * .2))
 
 
+def verdict(item):
+    """Facts that turn an earlier article into a false one, rather than an older one."""
+    f = item["facts"]
+    outcome = f.get("outcome") or {}
+    holder = f.get("current") if item["tag"] == "Territory" else f.get("sectorOwner")
+    assaults = [(a["attacker"], a["start"], a["outcome"]) for a in f.get("assaults") or ()]
+    return (item["tag"], holder, assaults, f.get("ongoing"), f.get("phase"), f.get("current_status"),
+            f.get("recovered"), f.get("confirmedCapture"), outcome.get("kind"), outcome.get("winner"),
+            outcome.get("loser"))
+
+
 @dataclass
 class Attempt:
     revision: str
     point: tuple
     game_time: float
     deferred: str | None = None
+    failures: int = 0
 
     def due(self, now):
         return now < self.game_time or now - self.game_time >= REFRESH_SECONDS
+
+    def retry(self):
+        return 0 < self.failures < TRIES
+
+
+@dataclass
+class Edit:
+    """An article with the report it was written from. Both are shown, so its words match the figures
+    and times beside them while a rolling report moves on."""
+    revision: str
+    item: dict
+    copy: dict
+    private: bool
+    outdated: float | None = None
+
+    def current(self, item, revision, now):
+        if self.revision == revision:
+            self.outdated = None
+            return True
+        if self.outdated is None:
+            self.outdated = now
+        return 0 <= now - self.outdated < HOLD_SECONDS and verdict(self.item) == verdict(item)
 
 
 @dataclass
@@ -100,6 +136,7 @@ class Diagnostic:
     request: dict
     draft: object
     failure: dict
+    log_reason: str
 
     @classmethod
     def capture(cls, request, draft, stage, exc):
@@ -110,7 +147,16 @@ class Diagnostic:
         check = trace.tb_frame.f_globals.get("__name__", "unknown") + "." + trace.tb_frame.f_code.co_name
         failure = dict(stage=stage, check=check, line=trace.tb_lineno, error=type(exc).__name__,
                        reason=str(exc), details=getattr(exc, "details", {}))
-        return cls(request, draft, failure)
+        # The private diagnostic may include evidence. The regular log only
+        # gets fixed technical codes and JSON coordinates, never arbitrary text.
+        reason = "invalid_article"
+        if isinstance(exc, MissingStructuredOutput):
+            reason = "missing_structured_output"
+        elif isinstance(exc, json.JSONDecodeError):
+            reason = f"invalid_json line={exc.lineno} column={exc.colno}"
+        elif isinstance(exc, editor_evidence.InvalidArticle):
+            reason = str(exc)
+        return cls(request, draft, failure, reason)
 
 
 class Editor:
@@ -131,6 +177,7 @@ class Editor:
         self.jobs, self.attempted, self.accepted = {}, {}, {}
         self.stats = Counter()
         self.pause_until = 0
+        self.failure_pause = INITIAL_PAUSE
         self.workers = ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="GalNet-editor")
         self.cache = None
         if not dry_run:
@@ -174,6 +221,8 @@ class Editor:
             request["previous_coverage"] = {k: previous[k] for k in ("title", "body")}
         try:
             answer = self.generate(request, job.cancelled, research)
+        except MissingStructuredOutput as exc:
+            return None, Diagnostic.capture(request, None, "structure", exc)
         except json.JSONDecodeError as exc:
             return None, Diagnostic.capture(request, exc.doc, "parse", exc)
         if research.changed_run:
@@ -198,17 +247,21 @@ class Editor:
             self.cache.execute("INSERT OR REPLACE INTO edits VALUES(?,?,?)", (key, json.dumps(edit), time.time()))
             self.cache.execute("DELETE FROM edits WHERE key IN (SELECT key FROM edits ORDER BY saved DESC LIMIT -1 OFFSET 512)")
 
-    def _finish(self, keys):
+    def _finish(self):
+        front = {item["id"]: item for item in self.front}
         for future, job in list(self.jobs.items()):
             i = job.item["id"]
-            if keys.get(i) != job.revision:
+            # New figures alone do not spoil an article, because it keeps the report it was written from.
+            if i not in front:
                 job.cancelled.set()
-                if i not in keys:
-                    self.attempted.pop(i, None)
+                self.attempted.pop(i, None)
+            elif verdict(front[i]) != verdict(job.item):
+                job.cancelled.set()
             if not future.done():
                 continue
             del self.jobs[future]
             result = "discarded"
+            reason = ""
             observed = False
             elapsed = time.monotonic() - job.started
             if not job.cancelled.is_set():
@@ -216,13 +269,16 @@ class Editor:
                     edit, diagnostic = future.result()
                     if edit is not None:
                         self._remember(job.revision, edit)
-                        self.accepted[i] = (job.revision, edit, has_intel(job.item) or edit.get("requiresIntel", False))
+                        self.failure_pause = INITIAL_PAUSE
+                        self.accepted[i] = Edit(job.revision, job.item, edit,
+                                                has_intel(job.item) or edit.get("requiresIntel", False))
                         result = "accepted"
                         if diagnostic:
                             observed = True
                             self.stats["observed"] += 1
                     elif diagnostic:
                         result = "rejected"
+                        reason = " reason=" + diagnostic.log_reason
                     elif self.dry_run:
                         result = "preview"
                     if diagnostic and self.diagnostics:
@@ -233,17 +289,28 @@ class Editor:
                             self.stats["diagnostic_errors"] += 1
                             LOG.warning("Could not save diagnostic for story=%s (%s)", i, type(exc).__name__)
                 except (Unavailable, OSError) as exc:
-                    self.pause_until = time.monotonic() + 60
-                    self.attempted.pop(i, None)
+                    # A provider can charge for a timed-out or unusable response, so the pauses
+                    # grow and each revision gets a few tries. Parallel requests share one pause.
+                    self._failed(job)
                     result = "unavailable"
-                    LOG.warning("Editor unavailable (%s), pausing for 60 seconds", type(exc).__name__)
+                    reason = " reason=" + (exc.code if isinstance(exc, Unavailable) else "io_error")
+                    if time.monotonic() >= self.pause_until:
+                        delay = self.failure_pause
+                        self.pause_until = time.monotonic() + delay
+                        self.failure_pause = min(MAX_PAUSE, delay * 2)
+                        LOG.warning("Editor unavailable (%s), pausing for %d seconds", type(exc).__name__, delay)
                 except Exception as exc:
                     # Malformed evidence must not interrupt the game companion.
                     LOG.warning("Editor failed (%s)", type(exc).__name__)
                     result = "failed"
             self.stats[result] += 1
-            LOG.info("Editor %s story=%s elapsed=%.2fs%s lookups=%d lookup_errors=%d", result, i, elapsed,
-                     " observed=1" if observed else "", len(job.research), sum(q["failed"] for q in job.research))
+            LOG.info("Editor %s story=%s elapsed=%.2fs%s lookups=%d lookup_errors=%d%s", result, i, elapsed,
+                     " observed=1" if observed else "", len(job.research), sum(q["failed"] for q in job.research), reason)
+
+    def _failed(self, job):
+        seen = self.attempted.get(job.item["id"])
+        if seen and seen.revision == job.revision:
+            seen.failures += 1
 
     def _select(self, frame, pool):
         front, _ = self.select_page(frame, pool)
@@ -253,6 +320,13 @@ class Editor:
                 a is b for a, b in zip(eligible, self.front)):
             return
         self.front = eligible
+        if self.organization != frame.get("playerOrganization"):
+            # A worker may already have finished with the old name. Discard its
+            # result before _finish can put it back on the page.
+            for job in self.jobs.values():
+                job.cancelled.set()
+            self.attempted.clear()
+            self.accepted.clear()
         self.organization = frame.get("playerOrganization")
         if len(self.attempted) > 512:
             retained = {s["id"] for s in pool}
@@ -273,15 +347,14 @@ class Editor:
                 LOG.warning("Keeping procedural stories (%s)", type(exc).__name__)
                 self.pause_until = time.monotonic() + 60
 
-    def _other_topics(self, item):
+    def _other_topics(self, item, ready):
         private = has_intel(item)
         topics = []
         for other in self.front:
             if other["id"] == item["id"] or (not private and has_intel(other)):
                 continue
-            key, edit, sensitive = self.accepted.get(other["id"], (None, None, False))
-            current = key == self.keys[other["id"]] and (private or not sensitive)
-            headline = edit["title"] if current else other["title"]
+            _, edit = ready.get(other["id"], (None, None))
+            headline = edit.copy["title"] if edit and (private or not edit.private) else other["title"]
             topics.append(dict(category=other["tag"], location=other.get("location"),
                                factions=other["channels"], headline=headline[:180],
                                focus=FOCUS.get(other["tag"], other["tag"])))
@@ -298,21 +371,30 @@ class Editor:
             self.attempted.clear()
             self.accepted.clear()
         self._select(frame, pool)
-        self._finish(self.keys)
+        self._finish()
+        now = frame["time"]
         ready = {}
+        for i, edit in self.accepted.items():
+            if i not in self.keys and edit.outdated is None:
+                edit.outdated = now  # It may return to the page much later, with other figures.
+        # An article stays up until the next one is written. Rolling reports change every minute,
+        # so waiting for an exact match would show the regular text most of the time.
+        for item in self.front:
+            i = item["id"]
+            if (edit := self.accepted.get(i)) and edit.current(item, self.keys[i], now):
+                ready[i] = (item, edit)
         busy = {job.item["id"] for job in self.jobs.values()}
         for item in self.front:
             i = item["id"]
             key = self.keys[i]
-            old_key, previous, previous_intel = self.accepted.get(i, (None, None, False))
-            if old_key == key:
-                ready[i] = (item, previous)
+            earlier = self.accepted.get(i)
+            if earlier and earlier.revision == key:
                 continue
             if i in busy or time.monotonic() < self.pause_until:
                 continue
             seen = self.attempted.get(i)
-            now = frame["time"]
-            if seen and (seen.revision == key or (seen.deferred == key and not seen.due(now))):
+            retry = seen and seen.retry()
+            if seen and not retry and (seen.revision == key or (seen.deferred == key and not seen.due(now))):
                 continue
             if not self.dry_run:
                 found = self.cache.execute("SELECT copy FROM edits WHERE key=?", (key,)).fetchone()
@@ -327,8 +409,8 @@ class Editor:
                         self.attempted[i] = Attempt(key, milestone(item), now)
                         LOG.warning("Unreadable cached story=%s, keeping procedural text", i)
                         continue
-                    self.accepted[i] = (key, edit, has_intel(item) or sensitive)
-                    ready[i] = (item, edit)
+                    self.accepted[i] = Edit(key, item, edit, has_intel(item) or sensitive)
+                    ready[i] = (item, self.accepted[i])
                     self.attempted[i] = Attempt(key, milestone(item), now)
                     self.stats["cached"] += 1
                     continue
@@ -338,16 +420,15 @@ class Editor:
             # A rolling war can lose old casualties as new ones arrive, leaving
             # the totals almost unchanged. Revisit even a single pending change
             # after five game minutes, without restarting the timer on each poll.
-            if seen and not seen.due(now) and not significant(seen.point, point):
+            if seen and not retry and not seen.due(now) and not significant(seen.point, point):
                 self.stats["minor"] += 1
                 seen.deferred = key
                 continue
-            self.attempted[i] = Attempt(key, point, now)
+            failures = seen.failures if seen and seen.revision == key else 0
+            self.attempted[i] = Attempt(key, point, now, failures=failures)
             # Another report's intelligence must never bleed into an ordinary article.
-            private = has_intel(item)
-            if previous_intel and not private:
-                previous = None
-            topics = self._other_topics(item)
+            previous = earlier.copy if earlier and (has_intel(item) or not earlier.private) else None
+            topics = self._other_topics(item, ready)
             job = Job(item, key, time.monotonic())
             future = self.workers.submit(self._work, job, self.run, frame.get("playerOrganization"), topics, previous)
             self.jobs[future] = job
@@ -362,10 +443,16 @@ class Editor:
             return items
         shown = []
         for item in items:
-            source, copy = edits.get(item["id"], (None, None))
+            source, edit = edits.get(item["id"], (None, None))
             if source is item:
-                original = dict(title=item["title"], body=item["body"])
-                item = dict(item, original=original, editor=self.label, status="rewritten", **copy)
+                original = dict(title=edit.item["title"], body=edit.item["body"])
+                item = dict(edit.item, original=original, editor=self.label, status="rewritten", **edit.copy)
+                # Links are navigation, so use the current edition even when
+                # its last related report has dropped out of the time window.
+                if "thread" in source:
+                    item["thread"] = source["thread"]
+                else:
+                    item.pop("thread", None)
                 if item.pop("requiresIntel", False) and not has_intel(item):
                     # Reuse the browser's existing public copy path when research adds intel.
                     item["facts"] = dict(item["facts"], public=dict(original, timeline=item["facts"].get("timeline")))

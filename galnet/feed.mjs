@@ -473,35 +473,18 @@ export function clock(seconds) {
   return pad(seconds / 3600) + ':' + pad(seconds / 60 % 60)
 }
 const ids = Object.keys(blocs)
-const matrix = ['-EENNEENW','E-ANNEEAW','EA-NNEEAW','NNN-NNNNW','NNNN-ENNW',
-                'EEENE-NEW','EEENNN-WW','NAANNEW-W','WWWWWWWW-']
-export const demo = {
-  session: 'demo', time: 9540, ship: 'Theseus Vanguard', sector: "Heretic’s End",
-  factions: ids.map((id, i) => ({
-    id, sectors: [8, 12, 5, 11, 11, 6, 8, 9, 19][i],
-    relations: Object.fromEntries(ids.map((other, j) => [other, matrix[i][j]]))
-  })),
-  news: [
-    ['Dispatch', 'Sanctum Verge', 'Unverified firefight stalls convoys in Sanctum Verge',
-      'Jump-gate transponders recorded five ships exchanging fire near the lane marker. Civilian haulers are rerouting until the sector patrol gives the all-clear.', ['terran', 'antigone']],
-    ['Breaking', 'Second Contact II Flashpoint', 'Defense alert as capitals clash in Second Contact',
-      'Relay beacons in Antigone Republic territory logged three vessels trading fire, including a hostile capital ship. Trade insurers have raised transit premiums.', ['antigone', 'argon', 'holyorder']],
-    ['Breaking', 'Matrix #451', 'Capital contacts trade fire near the Matrix gate',
-      'Long-range sensors picked up a Xenon destroyer moving toward the acceleration gate. Split patrol craft have diverted civilian traffic.', ['xenon', 'split']],
-    ['Insurance', 'Tharka’s Cascade XV', 'Independent convoy holding the line',
-      'Automated distress beacons report a cluster of damaged hulls. A Teladi salvage crew is waiting for a safe route through the debris field.', ['teladi', 'xenon']],
-    ['Trade', 'Great Reef', 'Boron shipyards invite new supply contracts',
-      'Wharf managers are seeking reliable shipments of hull parts and advanced electronics. Priority docking is available to registered suppliers.', ['boron', 'argon']],
-    ['Dispatch', 'Pontifex’s Claim', 'Border patrols return to the southern gate',
-      'Paranid observers report that patrols resumed after a brief interruption to freight traffic.', ['paranid', 'holyorder']]
-  ].map(([tag, location, title, body, channels], i) => ({id: 'demo/' + i, tag, location, title, body, channels, time: 9480 - 60 * i})),
-  offers: 3,
-  missions: [
-    ['Active plot', 'Hyperion Sightings', 'A mysterious broadcaster is reporting sightings of a vessel known as the Hyperion. Follow the signal and investigate the last confirmed sighting.', 'Trail the Hyperion'],
-    ['Plot offer', 'Join Hatikvah’s Trade Revolution', 'The Hatikvah Free League invites new friends and allies to help shape the future of independent trade.', 'Hatikvah'],
-    ['Plot offer', 'The Alliance Invitation', 'Scientists at the Alliance have detected unusual readings. Meet their representative to discuss the investigation.', 'Alliance of the Word'],
-    ['Deliver', 'Looking for new couriers', 'Looking for a pilot to deliver a sealed package. A fast ship and a discreet approach are essential.', '45,988 Cr']
-  ].map(([tag, title, body, reward]) => ({tag, title, body, reward}))
+// Why there is nothing to show yet: the label beside the clock, a headline and a sentence.
+const WAITING = {
+  loading: ['Loading', 'Loading the latest reports…', ''],
+  slow: ['Loading', 'Still loading the latest reports…', 'This takes longer than usual. The file companion.log in %LOCALAPPDATA%\\GalNet may say why.'],
+  game: ['No game yet', 'Load a save to start receiving news', 'Let the game run for a few seconds. The first reports follow within a few minutes.'],
+  offline: ['Offline', 'GalNet News is not running', 'It starts and stops together with X4.']
+}
+// Stands in for a snapshot until the first one arrives. Nothing in it may look like news.
+export const waiting = (reason = 'loading') => ({waiting: reason, factions: [], news: [], missions: [], offers: 0, sector: '', ship: '', time: 0})
+export function waitingFor(data) {
+  const [status, title, body] = WAITING[data.waiting] ?? WAITING.loading
+  return {status, title, body, line: title.endsWith('…') ? title : title + '.'}
 }
 
 // No timings on older bridges, or when game data needs the entire mapping.

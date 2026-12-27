@@ -13,8 +13,10 @@
 - Raw materials compares the use of Energy Cells, minerals, ice and gases. Complete surveys support changes over equal periods. The extension settings can turn these readings off.
 - Hide intelligence conceals the factory, raw material and trade balance views.
 - Contested sectors feature ship losses, the factions involved and turning points in the fighting.
-- Optional Claude Code and Codex CLI editors can research and rewrite front-page stories. Both are off by default. [Setup and privacy](galnet/README.md#optional-ai-editor).
-- Small changes in a developing front-page report now qualify for a new edit after five game minutes, including wars where older losses drop out as new ones arrive.
+- Optional Claude Code and Codex CLI editors can research and rewrite front-page stories. Both are off by default. Claude Code uses Opus 5.6 with low effort. Both editors return a structured headline and article. [Setup and privacy](galnet/README.md#optional-ai-editor).
+- Opening the page no longer shows made-up sample stories for a moment. It says that it is loading, or asks you to load a save when there is no game data yet.
+- Developing stories keep their edited text, time and matching figures together while the editor works on an update. Small changes qualify after five game minutes. A change in sector control or battle outcome removes the old article immediately.
+- Edited battle reports cover who holds the sector and how losses compare. The companion log gives a reason when a draft cannot be used.
 
 ## 1.15
 

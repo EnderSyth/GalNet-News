@@ -71,6 +71,23 @@ class AccessTests(unittest.TestCase):
                 finally:
                     app.shutdown()
 
+    def test_a_companion_that_never_saw_a_game_says_so(self):
+        desk = server.Newsroom(":memory:")
+        self.addCleanup(desk.db.close)
+        with server.Companion(desk, ("127.0.0.1", 0)) as app, patch.object(server, "snapshot", return_value=None):
+            app.service_actions()
+            self.assertEqual(json.loads(app.body), {"waiting": "game"})
+            with patch.object(app, "service_actions"), patch.object(app, "wake", return_value=False):
+                threading.Thread(target=app.serve_forever, kwargs=dict(poll_interval=.01), daemon=True).start()
+                page = http.client.HTTPConnection("127.0.0.1", app.server_port, timeout=5)
+                self.addCleanup(page.close)
+                page.request("GET", "/snapshot?hours=2&view=front&channel=&page=wars")
+                self.assertEqual(json.loads(page.getresponse().read()), {"waiting": "game"})
+                app.shutdown()
+            # With a saved game the first edition is only a moment away.
+            desk.frame = {"time": 60}
+            self.assertEqual(app.body, b"null")
+
     def test_only_this_pc_by_default(self):
         self.assertEqual([self.ask(host, False) for host in ("localhost", "127.0.0.1", "127.0.0.2")], [200, 200, 403])
 

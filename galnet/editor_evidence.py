@@ -20,8 +20,8 @@ a named ship or a turning point over a list of numbers. Use few or no clock time
 Write in third person. Use 50 to 90 words for a developed story. For a short notice, including
 ship launches or ownership transfers, use just one or two sentences. Never pad with ship roles,
 general lore, editorial commentary, missing details or speculation. Use 1 to 3 short paragraphs.
-Use sentence case and at most 90 characters for the headline. Return only JSON with exactly two
-strings, "title" and "body". No markdown. Separate paragraphs with a blank line.
+Use sentence case and at most 90 characters for the headline. Provide exactly two strings
+in the requested structured output, "title" and "body". No markdown. Separate paragraphs with a blank line.
 
 Use GalNet's research tools before writing. For losses check story_losses for full counts by
 model and attacker. notable_losses is only a sample. To write "then", "after", "since",
@@ -52,7 +52,7 @@ retreat or total fleet size. Targets hit are not confirmed losses. Never add lea
 across separate observations. Don't claim a transfer was a capture or sale. Keep the scope
 of losses and the direction of each action. Include all required facts in the body.
 
-Before returning JSON, silently check both headline and body against the records. Recheck
+Before submitting the article, silently check both headline and body against the records. Recheck
 every sequence, subtotal and comparison. Match each ship code to its own model and class.
 Prefer recognizable model names. Omit serial codes unless needed to distinguish ships.
 Check that the lead adds something distinct from the other headlines. Revise or drop
@@ -301,16 +301,31 @@ def _check_claims(text, item, facts):
                 raise rewrite.ValidationError("wrong shortage scope", expected=len(facts["area"]), found=int(n))
 
 
+class InvalidArticle(ValueError):
+    """A fixed reason code safe to include in the companion log."""
+
+
 def article_text(result):
     """Only title and body can cross the boundary into the edition and cache."""
-    if not isinstance(result, dict) or set(result) != {"title", "body"}:
-        raise ValueError("invalid response fields")
+    if not isinstance(result, dict):
+        raise InvalidArticle("expected_object")
+    if result.keys() - {"title", "body"}:
+        raise InvalidArticle("unexpected_fields")
     draft = {}
     for key in ("title", "body"):
+        if key not in result:
+            raise InvalidArticle("missing_" + key)
         text = result[key]
-        if not isinstance(text, str) or not text.strip() or "\0" in text:
-            raise rewrite.ValidationError("unusable article text", field=key)
-        text.encode("utf-8")  # JSON can encode lone surrogates that the HTTP response cannot.
+        if not isinstance(text, str):
+            raise InvalidArticle(key + "_not_text")
+        if not text.strip():
+            raise InvalidArticle("empty_" + key)
+        if "\0" in text:
+            raise InvalidArticle(key + "_contains_nul")
+        try:
+            text.encode("utf-8")  # JSON can encode lone surrogates that the HTTP response cannot.
+        except UnicodeEncodeError as exc:
+            raise InvalidArticle(key + "_invalid_unicode") from exc
         draft[key] = text.strip()
     return draft
 

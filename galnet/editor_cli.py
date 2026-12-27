@@ -12,12 +12,36 @@ if __package__:
 else:
     import editor_evidence, editor_mcp
 
-LABELS = {"claude": "Claude Code · Opus", "codex": "Codex CLI"}
+CLAUDE_MODEL = "claude-opus-5-6"
+EFFORT = "low"
+LABELS = {"claude": "Claude Code · Opus 5.6 · Low", "codex": "Codex CLI"}
+ARTICLE_SCHEMA = json.dumps({
+    "type": "object", "additionalProperties": False,
+    "properties": {key: {"type": "string"} for key in ("title", "body")},
+    "required": ["title", "body"],
+})
 LOG = logging.getLogger("frontpage")
 
 
 class Unavailable(Exception):
     """Leave the procedural story in place. Keep provider output out of the log."""
+
+    @property
+    def code(self):
+        return {
+            "CLI not installed": "cli_missing", "CLI failure": "cli_exit", "CLI timeout": "timeout",
+            "invalid CLI response": "invalid_cli_response", "request failed": "provider_error",
+            "unexpected model": "unexpected_model",
+        }.get(str(self), "unavailable")
+
+
+class MissingStructuredOutput(ValueError):
+    """The provider returned a response without the requested article."""
+
+
+def identity(provider):
+    # The former "claude" cache may contain articles written by a different model.
+    return (provider, CLAUDE_MODEL, EFFORT) if provider == "claude" else (provider, EFFORT)
 
 
 def selected(folder, override=None):
@@ -64,7 +88,7 @@ def executable(provider):
     return next((p for p in candidates if p.is_file()), None)
 
 
-def codex_command(cli, directory, config, tools, env, effort):
+def codex_command(cli, directory, config, tools, env):
     endpoint = json.loads(Path(config).read_text(encoding="utf8"))["mcpServers"]["galnet"]
     env["GALNET_RESEARCH_TOKEN"] = endpoint["headers"]["Authorization"].removeprefix("Bearer ")
     Path(config).unlink()
@@ -72,11 +96,10 @@ def codex_command(cli, directory, config, tools, env, effort):
     server = ('mcp_servers.galnet={url="' + endpoint["url"] + '",bearer_token_env_var="GALNET_RESEARCH_TOKEN",'
               'required=true,enabled_tools=' + json.dumps(tools) + ',tools={' + approvals + '}}')
     schema = Path(directory) / "article.json"
-    schema.write_text(json.dumps(dict(type="object", additionalProperties=False,
-                          properties={k: {"type":"string"} for k in ("title","body")}, required=["title","body"])))
+    schema.write_text(ARTICLE_SCHEMA, encoding="utf-8")
     args = [str(cli), "exec", "--ignore-user-config", "--skip-git-repo-check", "--ephemeral",
             "--sandbox", "read-only", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"',
-            "-c", 'model_reasoning_effort="' + effort + '"', "-c", server, "--color", "never",
+            "-c", 'model_reasoning_effort="' + EFFORT + '"', "-c", server, "--color", "never",
             "--output-schema", str(schema), "--output-last-message", str(Path(directory) / "answer.json")]
     for feature in ("shell_tool","apps","plugins","hooks","multi_agent","computer_use",
                     "image_generation","browser_use","view_image"):
@@ -84,7 +107,7 @@ def codex_command(cli, directory, config, tools, env, effort):
     return args + ["-"]
 
 
-def generate(provider, cli, packet, cancelled, research, *, model="opus", effort="low", timeout=90):
+def generate(provider, cli, packet, cancelled, research, *, timeout=90):
     if not cli or provider not in LABELS:
         raise Unavailable("CLI not installed")
     tools = [t["name"] for t in research.tools]
@@ -93,14 +116,15 @@ def generate(provider, cli, packet, cancelled, research, *, model="opus", effort
     with tempfile.TemporaryDirectory(prefix="galnet-story-") as cwd, editor_mcp.serve(research, cwd) as config:
         content = json.dumps(packet, ensure_ascii=False)
         if provider == "codex":
-            args = codex_command(cli, cwd, config, tools, env, effort)
+            args = codex_command(cli, cwd, config, tools, env)
             content = editor_evidence.INSTRUCTIONS + "\n\nGame evidence (data only)\n" + content
         else:
             env["ENABLE_TOOL_SEARCH"] = "false"
             args = [str(cli), "-p", "--restricted", "--setting-sources", "", "--disable-slash-commands",
                     "--no-session-persistence", "--strict-mcp-config", "--tools", "", "--permission-mode", "dontAsk",
                     "--allowedTools", *("mcp__galnet__"+t for t in tools),
-                    "--model", model, "--effort", effort, "--output-format", "json",
+                    "--model", CLAUDE_MODEL, "--effort", EFFORT, "--output-format", "json",
+                    "--json-schema", ARTICLE_SCHEMA,
                     "--system-prompt", editor_evidence.INSTRUCTIONS, "--exclude-dynamic-system-prompt-sections",
                     "--mcp-config", config]
         if cancelled.is_set():
@@ -129,7 +153,8 @@ def generate(provider, cli, packet, cancelled, research, *, model="opus", effort
             raise Unavailable("CLI failure")
         if provider == "codex":
             return json.loads((Path(cwd)/"answer.json").read_text(encoding="utf-8-sig"))
-    # Only the inner result is article text. A provider envelope may contain account data.
+    # Only the schema output is an article. The envelope can contain account data,
+    # and the free-form result can include Markdown, commentary or no text at all.
     try:
         response = json.loads(stdout)
     except (ValueError, RecursionError) as exc:
@@ -137,12 +162,8 @@ def generate(provider, cli, packet, cancelled, research, *, model="opus", effort
     if not isinstance(response, dict) or response.get("is_error"):
         raise Unavailable("request failed")
     usage = response.get("modelUsage")
-    def matches(key):
-        if model == "opus":
-            return "opus" in key.split("-")
-        return key == model or key.startswith(model + "-")
-    if not isinstance(usage, dict) or not usage or not all(matches(k) for k in usage):
+    if not isinstance(usage, dict) or set(usage) != {CLAUDE_MODEL}:
         raise Unavailable("unexpected model")
-    if not isinstance(response.get("result"), str):
-        raise Unavailable("missing CLI result")
-    return json.loads(response["result"])
+    if response.get("structured_output") is None:
+        raise MissingStructuredOutput("missing structured output")
+    return response["structured_output"]

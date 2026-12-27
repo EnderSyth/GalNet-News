@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {amount, demo, edition, validFrame, articleNote, exactFigures, blocs, color, compact, lossSummary, lossStories, lossSegments, campaignStats, involved,
+import {amount, waiting, waitingFor, edition, validFrame, articleNote, exactFigures, blocs, color, compact, lossSummary, lossStories, lossSegments, campaignStats, involved,
   figure, sectorsOf, nearbyReports, stance, relationSummary, worth, kind, storyColor, footing, footingSummary, belligerents, withoutIntel, performanceNote, coverage, sectorTally} from './feed.mjs'
 
 test('a profile sector without map coordinates skips distance sorting', () => {
@@ -211,7 +211,8 @@ test('loss charts use counts and never guess an owner', () => {
 })
 
 test('charts do not change the story', () => {
-  for (const item of demo.news) {
+  const facts = {byOwner: {argon: 5, xenon: 9}, ships: 3, factions: ['argon', 'xenon'], credits: 14}
+  for (const item of [{tag: 'Losses', facts}, {tag: 'War', facts: {sides: {argon: {ships: 1, credits: 5}, xenon: {ships: 2, credits: 9}}}}, {tag: 'Dispatch'}]) {
     const before = structuredClone(item)
     figure(item)
     assert.deepEqual(item, before)
@@ -232,22 +233,28 @@ test('relations show the worse of two one-way views', () => {
   assert.equal(relationSummary(rows, 'argon').find(r => r.state === 'A').text, 'Boron')
 })
 
+const majors = Object.keys(blocs), neutral = Object.fromEntries(majors.map(id => [id, 'N']))
 function sample() {
   return {schema: 1, session: 'a', ship: 'Scout', sector: 'Heretic’s End', time: 123,
-    factions: structuredClone(demo.factions), offers: 2, mission: null, news: []}
+    factions: majors.map(id => ({id, sectors: 8, relations: {...neutral}})), offers: 2, mission: null, news: []}
 }
 
-test('demo items are never carried into a game session', () => {
-  const initial = edition(sample())
-  assert.equal(initial.news.length, 0)
-  assert.equal(initial.missions.length, 1)
-  assert.equal(initial.news.some(n => demo.news.includes(n)), false)
+test('a page without data says why and shows nothing that reads as news', () => {
+  for (const [reason, status, line] of [[undefined, 'Loading', /^Loading the latest reports…$/], ['slow', 'Loading', /^Still loading/],
+    ['game', 'No game yet', /^Load a save to start receiving news\.$/], ['offline', 'Offline', /not running\.$/], ['later', 'Loading', /^Loading/]]) {
+    const blank = waiting(reason), text = waitingFor(blank)
+    assert.equal(text.status, status)
+    assert.match(text.line, line)
+    for (const list of ['news', 'missions', 'factions']) assert.deepEqual(blank[list], [])
+    assert.equal(validFrame(blank), false)
+  }
+  assert.equal(edition(sample()).waiting, undefined)
 })
 
 test('show server stories with both versions intact and no browser-generated copies', () => {
   const frame = sample()
   assert.equal(validFrame(frame), true)
-  const story = {...demo.news[0], id: 45, original: {title: 'Original', body: 'Source'}}
+  const story = {id: 45, tag: 'Dispatch', title: 'Rewritten', body: 'Copy', channels: ['argon'], time: 60, original: {title: 'Original', body: 'Source'}}
   frame.news = [story, null]
   assert.deepEqual(edition(frame).news, [story])
   frame.factions[0].sectors++

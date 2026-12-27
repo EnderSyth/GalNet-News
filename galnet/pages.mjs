@@ -1,5 +1,5 @@
 // Combat and Economy pages built on strategy.py.
-import {blocs, clock, code, color, compact, demo, fullName, plain, shortName, span, toll} from './feed.mjs'
+import {blocs, clock, code, color, compact, fullName, plain, shortName, span, toll, waitingFor} from './feed.mjs'
 import {times} from './risk.mjs'
 import {FOES, profile} from './profile.mjs'
 import {history, spark} from './trend.mjs'
@@ -669,14 +669,14 @@ export function pagesPanel(tools) {
     data = next
     const page = state.profile ? 'profile' : state.directory ? 'factions' : state.layer, age = data.run + '/' + data.hours
     if (data.strategy) kept[data.strategy.page] = {age, strategy: data.strategy}
-    const strategy = kept[page]?.age === age && data !== demo ? kept[page].strategy : null
+    const strategy = kept[page]?.age === age && !data.waiting ? kept[page].strategy : null
     const {channel, hours} = state, sector = ['economies', 'balance'].includes(page) ? '' : state.pageSector
     // Replacement rates exist by faction only, not by sector.
     const views = (page === 'strength' && sector) || (page === 'economies' && (hidden() || !strategy?.resources)) ? [] : Object.entries(VIEWS[page] ?? {})
     const view = !views.length ? '' : state.views[page] ?? (page === 'territory' && strategy && !strategy.changes.length ? 'held' : views[0][0])
     const owner = page === 'supply' ? tools.operator() : ''
     const spot = [page, state.profile, sector, view].join('|'), moved = spot !== place
-    const drawn = [data.run, page, state.profile, hours, channel, sector, view, state.pageRank, state.picks, narrow.matches, hidden(), strategy, data === demo,
+    const drawn = [data.run, page, state.profile, hours, channel, sector, view, state.pageRank, state.picks, narrow.matches, hidden(), strategy, data.waiting,
       page === 'economies' && [state.factoryInput, state.factoryRank, state.resourceRank, data.stale, Math.floor(data.time / 60)],
       page === 'supply' && [owner, state.trade, state.menus], page === 'factions' && [state.search, data.factions, data.owners, data.playerOrganization],
       page === 'territory' && data.owners, page === 'profile' && [data.factions, data.scores, data.plans, data.profile, data.profileReports, data.owners], page === 'wars' && [data.plans, state.allWars]]
@@ -699,7 +699,7 @@ export function pagesPanel(tools) {
     $('pageRank').value = rank
     const search = $('pageSearch'), menus = page === 'supply' && view !== 'factions' && !!strategy
     $('pageViews').hidden = !views.length
-    search.hidden = !menus && (page !== 'factions' || data === demo)
+    search.hidden = !menus && (page !== 'factions' || !!data.waiting)
     search.placeholder = SEARCH[page] ?? ''
     search.setAttribute('aria-label', page === 'supply' ? 'Search wares' : 'Search factions by name or code')
     if (moved || document.activeElement !== search) search.value = page === 'supply' ? state.trade.search : state.search
@@ -707,7 +707,7 @@ export function pagesPanel(tools) {
     $('pageMenus').setAttribute('aria-expanded', state.menus)
     $('tradeFilters').hidden = !menus || !state.menus
     $('pageControls').hidden = !views.length && search.hidden
-    const result = data === demo ? {lines: ['This page needs a live game.']}
+    const result = data.waiting ? {lines: [waitingFor(data).line]}
       : !strategy ? {lines: ['Waiting for data from the companion…']}
       : page === 'profile' ? profile(state.profile, strategy, data, {...tools, fleetBar, surveyed: surveyed(strategy), fleetTrend: options => lineOf(strategy.fleetTrend, state.profile, FLEET, NOFLEET),
         shortTrend: () => lineOf(strategy.shortTrend, state.profile, STOCK, NOSTOCK), small: trend => small(trend, state.profile)})

@@ -1,4 +1,4 @@
-import {demo, blocs, relations, clock, edition, validFrame, articleNote, exactFigures, plain, color, fullName, shortName, code,
+import {waiting, waitingFor, blocs, relations, clock, edition, validFrame, articleNote, exactFigures, plain, color, fullName, shortName, code,
   kind, storyColor, sectorsOf, nearbyReports, involved, worth, figure, forces, campaignStats, stance, relationSummary, span, lossSummary, lossStories, lossSegments,
   footing, footingSummary, toll, compact, amount, withoutIntel, performanceNote, coverage, sectorTally} from './feed.mjs'
 import {placeReports, splitters} from './split.mjs'
@@ -80,7 +80,7 @@ function draw(tag, attributes, ...children) {
 
 // One column below this width. The details then open below the row that was picked.
 const narrow = matchMedia('(max-width:900px)')
-let data = demo
+let data = waiting()
 let galaxy = null
 // A null id follows the top story. An open mission replaces the story, not the list.
 const state = {channel: '', view: 'front', hours: '2', sector: '', id: null, mission: false, layer: 'reports',
@@ -138,7 +138,6 @@ function change(next) {
     state.trade = {...state.trade, owner: ''}
   }
   Object.assign(state, {mission: false, id: null, profile: null, directory: false}, next)
-  if (data === demo) return render()
   render()
   refresh()
 }
@@ -381,6 +380,7 @@ function drawThree(items) {
 }
 
 function current() {
+  if (data.waiting) return {news: [], lead: {label: 'GalNet News', where: '', ...waitingFor(data)}}
   const news = data.news.filter(item => (!state.channel || item.channels.includes(state.channel)) &&
     (!state.sector || sectorsOf(item).includes(state.sector)))
   if (!state.sector || news.length) return {news, lead: news.find(item => item.id === state.id) ?? news[0] ?? {
@@ -422,6 +422,13 @@ function drawNews(shown, news, nearby) {
     return
   }
   const chosen = state.mission ? null : narrow.matches ? state.id : shown.id
+  if (data.waiting) {
+    if (!changed('list', [data.waiting, narrow.matches])) return
+    // Side by side, the details already say it.
+    $('listSummary').replaceChildren(...(narrow.matches ? [el('h2', '', shown.title), el('p', '', shown.body)] : []))
+    $('list').replaceChildren()
+    return
+  }
   if (changed('list', [news, chosen, nearby, state.sector, state.view, state.channel, state.hours, !!galaxy, narrow.matches])) {
     const focused = $('list').contains(document.activeElement) && document.activeElement.dataset.key
     const about = state.channel ? ' on ' + title(state.channel) : ''
@@ -486,7 +493,7 @@ function render() {
   place(group)
   drawMap(news, lead, nearby)
   if (group === 'lead' && !listing()) { drawYou(); drawLatest(news, shown) }
-  $('time').textContent = clock(data.time)
+  $('time').textContent = data.waiting ? '' : clock(data.time)
   $('edition').textContent = data.nextEdition ? 'Next edition ' + clock(data.nextEdition) : ''
   $('edition').title = data.ai ? data.editor || 'Local AI editing is on' : ''
   // Moving the details takes the focus and shortens the page for a moment.
@@ -582,7 +589,7 @@ function drawChannels() {
     }
     const focus = [...$('channels').children].indexOf(document.activeElement)
     $('channels').className = state.channel ? 'filtered' : ''
-    $('channels').replaceChildren(entry('', 'All', 'All factions', all.total, '#e9eef5'),
+    $('channels').replaceChildren(entry('', 'All', 'All factions', all.total || '', '#e9eef5'),
       ...sides.map(r => entry(r.id, code(r.id), fullName(r.id), r.sectors, color(r.id))))
     if (focus >= 0) $('channels').children[focus]?.focus()
     const others = new Set(minor).size
@@ -616,7 +623,7 @@ $('channels').addEventListener('wheel', event => {
 function reload() {
   lastPage[chapterOf(state.layer)] = state.layer
   render()
-  if (data !== demo) refresh()
+  refresh()
 }
 function selectLayer(layer) {
   if (layer === 'reports') {
@@ -798,7 +805,7 @@ function lossPage() {
       cells: exchange ? [who(row.id, name(row.id)), lossShort(row), tools.halves(peak, [row[metric], mix(color(row.id), .6)], [row.destroyed[metric], color(row.id)]), lossShort(row.destroyed), net(row)]
         : [who(row.id, name(row.id)), el('span', 'meter', el('b', '', lossShort(row)), parts(row)), row.ships ? String(row.ships) : muted('0'), row.stations ? String(row.stations) : muted('0'), row.destroyed.count ? lossShort(row.destroyed) : muted('0')],
       note: exchange ? 'Lost ' + lossShort(row) + ', destroyed ' + lossShort(row.destroyed) : toll(row) + (row.destroyed.count ? ' · destroyed ' + lossShort(row.destroyed) : '')})),
-    none: !data.war?.losses && data !== demo ? 'Waiting for loss data…' : 'No recorded losses here in ' + span(state.hours) + '.', ...(open && detail())}
+    none: !data.war?.losses ? 'Waiting for loss data…' : 'No recorded losses here in ' + span(state.hours) + '.', ...(open && detail())}
 }
 
 function drawLosses() {
@@ -806,10 +813,10 @@ function drawLosses() {
   const {channel, lossSector, metric, split, exchange} = state, losses = data.war?.losses
   for (const node of $('lossMode').children) node.setAttribute('aria-pressed', (node.dataset.mode === 'exchange') === exchange)
   $('lossControls').hidden = !losses
-  if (changed('losses', [data.run, data.hours, data.war?.since, losses, data.lossReports, secret, channel, lossSector, metric, split, exchange, state.picks, narrow.matches, !!galaxy])) {
+  if (changed('losses', [data.waiting, data.run, data.hours, data.war?.since, losses, data.lossReports, secret, channel, lossSector, metric, split, exchange, state.picks, narrow.matches, !!galaxy])) {
     ledger = lossSummary(losses ?? [], state)
     const spot = [lossSector, channel, exchange].join('|')
-    write('loss', data === demo ? {lines: ['This page needs a live game.']} : lossPage(), {moved: spot !== lossSpot})
+    write('loss', data.waiting ? {lines: [waitingFor(data).line]} : lossPage(), {moved: spot !== lossSpot})
     lossSpot = spot
   }
   return !!losses
@@ -1071,9 +1078,10 @@ function drawHover() {
   }
 }
 function mapHint() {
+  if (data.waiting) return ''
   if (state.profile) return 'Bright sectors belong to ' + fullName(state.profile) + '. Select a sector to read its reports.'
   if (state.directory) return 'Select a sector to open the profile of its owner.'
-  if (PAGES.includes(state.layer)) return data === demo ? 'This page needs a live game.' : pages?.hint() ?? ''
+  if (PAGES.includes(state.layer)) return pages?.hint() ?? ''
   if (state.layer === 'reports') return 'Select a sector to read its reports.'
   if (state.layer === 'relations') return tieFocus() ? 'Bright sectors belong to ' + fullName(tieFocus()) + '. Select another to see its relations.' : 'Select a sector to see the relations of its owner.'
   if (state.layer === 'losses') return !Object.keys(ledger?.map ?? {}).length ? 'No mapped losses in ' + span(state.hours) + '.'
@@ -1087,9 +1095,9 @@ const sensitive = () => overlaid() || ['plans', 'strength', 'wars', 'relations']
 $('intel').onclick = () => {
   secret = !secret
   try { localStorage.setItem('galnet.hideIntel', secret ? '1' : '0') } catch {}
-  if (secret && data !== demo) for (const list of ['news', 'wire']) data[list] = withoutIntel(data[list])
+  if (secret && !data.waiting) for (const list of ['news', 'wire']) data[list] = withoutIntel(data[list])
   render()
-  if (data !== demo) refresh()
+  refresh()
 }
 
 function drawMap(news, lead, nearby) {
@@ -1244,6 +1252,10 @@ $('roof').onkeydown = event => {
 }
 
 function drawRelations() {
+  if (data.waiting) {
+    if (changed('tieWaiting', data.waiting)) $('tieSummary').replaceChildren(el('h2', '', 'Relations'), el('p', '', waitingFor(data).line))
+    return
+  }
   if (changed('relationContext', [data.run, state.channel, state.tie])) hoveredPair = pinnedPair = null
   const rows = data.factions
   if (changed('roof', rows.map(r => [r.id, r.relations]))) {
@@ -1341,10 +1353,11 @@ const openWar = ({us, them}) => visit({layer: 'wars', pageSector: '', channel: '
 /* ---------- Your situation and the latest reports ---------- */
 
 function drawYou() {
+  if (data.waiting) return void (changed('you', 'waiting') && $('you').replaceChildren(el('h2', '', 'You')))
   const mission = data.missions.find(m => m.tag.startsWith('Active'))
   // Reports about your property come first. They are the reason to look here.
   const near = [...data.news, ...(data.wire ?? [])].filter((item, i, all) => item.stake && all.findIndex(o => o.id === item.id) === i).slice(0, 3)
-  if (!changed('you', [mission, near, data.sector, data.ship, data.offers, data.watching, data.missedIncidents, data.lan, data === demo])) return
+  if (!changed('you', [mission, near, data.sector, data.ship, data.offers, data.watching, data.missedIncidents, data.lan])) return
   const alert = item => {
     const node = button('alert', () => openAt(sectorsOf(item).find(name => galaxy?.byName.has(name)), item.id), el('b', '', item.title), el('span', '', item.stake + ' · ' + clock(item.time)))
     node.dataset.key = 'alert/' + item.id
@@ -1355,8 +1368,8 @@ function drawYou() {
     near.length ? el('div', 'alerts', ...near.map(alert)) : null,
     mission && el('div', 'mission', el('b', '', mission.title), el('span', '', mission.body), mission.reward ? el('span', 'muted', 'Reward: ' + mission.reward) : null,
       links(link('Read the briefing', () => { state.mission = true; render() }, 'mission'))),
-    !near.length && !mission && data !== demo ? el('p', 'text', 'No report touches your property right now.') : null,
-    el('p', 'fine', [data.offers + (data.offers === 1 ? ' offer' : ' offers') + ' on the mission board', data !== demo && !data.watching && 'Waiting for combat and economy reports',
+    !near.length && !mission ? el('p', 'text', 'No report touches your property right now.') : null,
+    el('p', 'fine', [data.offers + (data.offers === 1 ? ' offer' : ' offers') + ' on the mission board', !data.watching && 'Waiting for combat and economy reports',
       data.missedIncidents && data.missedIncidents + ' observations missed'].filter(Boolean).join('. ') + '.'),
     // Phones already have the address.
     data.lan && ['localhost', '127.0.0.1'].includes(location.hostname) ? el('p', 'fine', 'On your phone: ' + data.lan) : null]))
@@ -1364,6 +1377,7 @@ function drawYou() {
 }
 
 function drawLatest(news, shown) {
+  if (data.waiting) return void (changed('latest', 'waiting') && $('latest').replaceChildren(el('h2', '', 'Latest')))
   const above = new Set([shown.id, ...news.filter(item => item.id !== shown.id).slice(0, 3).map(item => item.id)])
   const items = [...news, ...(data.wire ?? []).filter(item => !state.channel || item.channels.includes(state.channel))]
     .filter((item, i, all) => !above.has(item.id) && all.findIndex(o => o.id === item.id) === i).sort((a, b) => b.time - a.time).slice(0, 14)
@@ -1385,6 +1399,7 @@ function status(text) {
   $('source').title = text === 'Live' ? performanceNote(data.performance, data.collection) : ''
 }
 let pollTimer, request = 0
+const opened = Date.now()
 function refresh() {
   clearTimeout(pollTimer)
   poll()
@@ -1392,16 +1407,20 @@ function refresh() {
 async function poll() {
   if (newsView.hidden) return
   const mine = ++request
+  // This page came from the companion, so a refused request means that it has stopped.
+  let reason = 'offline'
   try {
     // A sector needs every report, not only the front page.
     const query = state.sector ? '&view=all&channel=' : '&view=' + state.view + '&channel=' + state.channel
     const panel = state.profile ? '&page=profile&faction=' + encodeURIComponent(state.profile) : state.directory ? '&page=factions' : PAGES.includes(state.layer) ? '&page=' + state.layer
       : {losses: '&losses=1', trade: '&risk=1', empire: '&risk=1', plans: '&invasions=1'}[state.layer] ?? ''
     const response = await fetch('/snapshot?hours=' + state.hours + query + panel, {signal: AbortSignal.timeout(5000)})
+    reason = 'loading'
     const frame = await response.json()
     if (request !== mine) return
+    if (frame?.waiting) reason = frame.waiting
     if (!validFrame(frame)) throw Error('No fresh snapshot')
-    if (data !== demo && data.run !== frame.run) {
+    if (!data.waiting && data.run !== frame.run) {
       lastMapPath = restore = null
       Object.assign(state, {sector: '', lossSector: '', riskSector: '', planSector: '', pageSector: '', picks: {}, trail: [], id: null, mission: false})
     }
@@ -1422,8 +1441,10 @@ async function poll() {
   } catch (error) {
     if (request !== mine) return
     if (error instanceof TypeError && error.stack?.includes('render')) console.error(error)
-    if (data !== demo) data = {...data, stale: true}
-    status(data === demo ? 'Demo' : 'Stale')
+    if (error.name === 'TimeoutError') reason = 'loading'
+    if (reason === 'loading' && Date.now() - opened > 20000) reason = 'slow'
+    data = data.waiting ? waiting(reason) : {...data, stale: true}
+    status(data.waiting ? waitingFor(data).status : 'Stale')
     render()
   } finally { if (request === mine) pollTimer = setTimeout(poll, document.hidden ? 30000 : 2000) }
 }
@@ -1509,14 +1530,12 @@ async function route(initial = false) {
     history.replaceState(null, '', '/')
     Object.assign(state, fresh)
     openProfile(faction)
-    if (data === demo) refresh()
     window.scrollTo(0, 0)
   } else if (galaxy?.byName.has(sector)) {
     history.replaceState(null, '', '/')
     Object.assign(state, fresh, {layer: 'reports'})
     if (story) opening = story
     pickSector(sector, story || null)
-    if (data === demo) refresh()
     window.scrollTo(0, 0)
   } else if (Object.hasOwn(CHAPTERS, chapter ?? '')) {
     history.replaceState(null, '', '/')
@@ -1545,6 +1564,6 @@ $('openMap').addEventListener('click', switchView)
 dockMap.addEventListener('click', switchView)
 mapRoot.addEventListener('click', switchView)
 addEventListener('popstate', () => route())
-status('Demo')
+status(waitingFor(data).status)
 render()
 route(true)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {battlefields, change, danger, directory, economies, hazard, inOrder, measures, opportunities, pagesPanel, recovery, replacement, rough, sizes, standing, title, warKey} from './pages.mjs'
 import {ties} from './profile.mjs'
 import {balances, balanceScope, demand, difference, factories, makers, totals} from './industry.mjs'
-import {demo} from './feed.mjs'
+import {waiting} from './feed.mjs'
 import {testPage, withDocument} from './testpage.mjs'
 
 const M = 1e6
@@ -425,9 +425,10 @@ test('a page never draws from the figures of another page', t => {
   assert.match(page.read('pageSummary'), /Waiting for data/)
   assert.equal(page.panel.draw(frame(strategy('wars', {wars: []}))), true)
   assert.match(page.read('pageList'), /No confirmed losses between factions/)
-  // The demo has no figures at all.
-  page.panel.draw(demo)
-  assert.match(page.read('pageSummary'), /needs a live game/)
+  page.panel.draw(waiting())
+  assert.match(page.read('pageSummary'), /^\s*Loading the latest reports…\s*$/)
+  page.panel.draw(waiting('game'))
+  assert.match(page.read('pageSummary'), /Load a save to start receiving news\./)
 })
 
 test('an expired survey reads as old, not as missing, and leaves the replacement rates', t => {

@@ -45,7 +45,7 @@ charges may apply. GalNet can request two stories at once, with no daily limit.
 
 1. Run GalNet News once, then close X4. Install ONE command-line app for your Windows account.
    For Claude Code, see https://code.claude.com/docs/en/quickstart and run claude auth login
-   in PowerShell. Your account needs access to Opus.
+   in PowerShell. Your account needs access to Opus 5.6. GalNet uses low effort.
    For Codex CLI, see https://developers.openai.com/codex/cli/ and run codex login.
 2. In File Explorer, open %LOCALAPPDATA%\GalNet and create a plain text file called editor.txt.
    Put just claude or codex on the first line. Never put a password or access key in this file.

@@ -1,5 +1,5 @@
 // The Trade risk page and My Empire.
-import {clock, color, compact, demo, fullName, plain, shortName, span} from './feed.mjs'
+import {clock, color, compact, fullName, plain, shortName, span, waitingFor} from './feed.mjs'
 
 const RANKS = {risk: 'Risk', count: 'Ships lost'}
 const VIEWS = {sector: 'By sector', attacker: 'By attacker', ware: 'By cargo'}
@@ -291,7 +291,7 @@ export function riskPanel({$, el, button, hex, changed, state, render, storyRow,
     $('risk').setAttribute('aria-label', personal ? 'My Empire' : 'Trade risk')
     if (!data.risk) {
       summary = empire = null
-      if (changed('risk', [data === demo, personal])) write('risk', {lines: [data === demo ? 'This page needs a live game.' : 'Waiting for trade data…']}, {moved: true})
+      if (changed('risk', [data.waiting, personal])) write('risk', {lines: [data.waiting ? waitingFor(data).line : 'Waiting for trade data…']}, {moved: true})
       return
     }
     if (!changed('risk', [data.run, data.stale, hours, data.risk, data.riskReports, channel, sector, rank, view, state.picks, narrow.matches])) return

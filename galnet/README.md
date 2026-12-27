@@ -6,8 +6,9 @@ GalNet News starts with X4. Open [GalNet News](http://localhost:8474/) in your b
 
 For development, run `python galnet/server.py` from the repository root on Windows with Python 3.11 or newer. Open [GalNet News](http://localhost:8474/) on a second display on the same PC. Stop a foreground server with Ctrl+C. The app uses the Python standard library and runs locally.
 
-- **Demo** shows fictional bulletins and missions if there is no saved or live snapshot. Demo content stays out of SQLite and AI requests.
-- **Live** shows the ship, sector, active mission, offer count, territory totals and diplomacy matrix. The bridge reports faction sector counts and ownership changes. Named locations and operations can also appear in public X4 news. Individual mission offer descriptions are a demo feature.
+- **Loading** appears for a moment when you open the page. GalNet News rests while nobody reads it, so the first page can take a second or two.
+- **No game yet** means that GalNet News has no saved or live game data. Load a save and let the clock run for a few seconds. **Offline** means that the companion stopped before it could answer, for example because X4 closed.
+- **Live** shows the ship, sector, active mission, offer count, territory totals and diplomacy matrix. The bridge reports faction sector counts and ownership changes. Named locations and operations can also appear in public X4 news. Mission offers appear as a count, without their descriptions.
 - **Stale** marks a snapshot older than ten seconds. Opening another tab or restarting the companion preserves the most recent edition. Loading a save starts fresh live tracking and restores eligible stories from that exact save. A quick X4 interface reload preserves the edition and active engagements when the game process, clock and X4Native log confirm continuity.
 
 The default **Front page** shows up to six stories from the last two hours of game time. Change the range to one, two, four or eight hours. The newsroom applies the faction and time filters to the retained stories before picking headlines. One story has the most room, up to three more follow below it and **Latest** lists recent reports, including those that missed the front page. **You** shows your situation, stories that affect you and your active mission.
@@ -393,7 +394,7 @@ GalNet requests one story at a time per worker, with up to two workers. Requests
    | Claude Code | [Anthropic's quickstart](https://code.claude.com/docs/en/quickstart) | `claude --version` | `claude auth login` |
    | Codex CLI | [OpenAI's setup guide](https://developers.openai.com/codex/cli/) | `codex --version` | `codex login` |
 
-   Claude Code uses Opus with low effort and requires access to that model. Codex uses the CLI's default model with low reasoning effort. GalNet does not need your API keys or a separate MCP installation.
+   Claude Code requires access to **Opus 5.6** and uses low effort. GalNet checks the model version and reads the structured headline and article from Claude Code. Codex uses the CLI's default model with low reasoning effort. GalNet does not need your API keys or a separate MCP installation.
 
 3. Run **one** of the following PowerShell commands with X4 closed. Each replaces the editor choice for your Windows account.
 
@@ -409,7 +410,9 @@ GalNet requests one story at a time per worker, with up to two workers. Requests
    Set-Content -LiteralPath "$env:LOCALAPPDATA\GalNet\editor.txt" -Value 'codex' -Encoding ascii
    ```
 
-4. Start X4 and load a save. Open [GalNet News](http://localhost:8474/) and select **News → Front page**, **All** and **2h**. Look for the editor name and **Read original**. A report appears immediately in its original wording while the editor works. If the facts change, GalNet hides the old rewrite. Major changes qualify immediately. Smaller changes qualify once five game minutes have passed since the previous request, provided the story is still on the default front page. Unchanged stories do not use another request.
+4. Start X4 and load a save. Open [GalNet News](http://localhost:8474/) and select **News → Front page**, **All** and **2h**. Look for the editor name and **Read original**.
+
+New stories appear in their original wording while the editor works. When figures change, GalNet keeps the last edit with its matching time and figures for up to ten game minutes. Major changes qualify for a new request immediately. Smaller changes qualify five game minutes after the previous request if the story is still on the default front page. A change in sector control or battle outcome removes the old article at once. A successful edit needs no new request while the story stays unchanged.
 
 ### Turn it off
 
@@ -423,11 +426,12 @@ This setting persists across mod updates. Source users can pass `--editor off`, 
 
 ### If articles stay in their original wording
 
-- Open `%LOCALAPPDATA%\GalNet\companion.log`. The startup line shows `procedural`, `Claude Code · Opus` or `Codex CLI`. Look for `Editor scheduled`, `Research story=` and `Editor accepted`. A quiet save may have no new eligible stories.
+- Open `%LOCALAPPDATA%\GalNet\companion.log`. The startup line shows `procedural`, `Claude Code · Opus 5.6 · Low` or `Codex CLI`. Look for `Editor scheduled`, `Research story=` and `Editor accepted`. A quiet save may have no new eligible stories.
+- Check `reason=` on an `Editor rejected` or `Editor unavailable` line. For example, `missing_structured_output` means Claude Code returned no structured article, `empty_body` means the article was blank, and `unexpected_model` means GalNet could not confirm Opus 5.6. These messages omit the draft and your account details.
 - Check that the file is named `editor.txt`, including the extension, and contains only the chosen name. Check your sign-in and update the CLI if it does not recognize an option. Check that you have access to the requested model and have usage left.
 - If the executable is missing or you have multiple versions, set the Windows **user environment variable** `GALNET_CLAUDE_EXE` or `GALNET_CODEX_EXE` to the full path of your installed `claude.exe` or `codex.exe`. Use the executable itself, without quotes or extra arguments. Restart Steam and X4 so they inherit the new setting.
 - Choose only one editor. Clear `GALNET_OLLAMA_MODEL` and omit `--model` before enabling a CLI. When both are configured, GalNet uses procedural news.
-- If a request fails or the article cannot be read, GalNet keeps the original. The editor can still make factual mistakes. Compare the original and **Figures and evidence** when a claim surprises you.
+- If a request fails or the article cannot be read, GalNet keeps the original. It tries the same revision at most three times per session. Repeated provider failures pause new requests for progressively longer intervals, from one to 30 minutes. A successful edit resets the delay. The editor can still make factual mistakes. Compare the original and **Figures and evidence** when a claim surprises you.
 
 ### Use Ollama instead
 

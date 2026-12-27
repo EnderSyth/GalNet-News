@@ -80,7 +80,7 @@ DLCs are optional.
 4. Did Windows or your antivirus block a file? See below.
 5. Is another program using port 8474? Set the Windows environment variable `GALNET_PORT` to another number, such as `8480`, restart Steam and X4, and use that number in the address.
 
-**The page opens but shows Demo.** Load a game and let the clock run for a few seconds.
+**The page says No game yet.** Load a save and let the clock run for a few seconds.
 
 **The page shows Stale.** The game has not sent anything for ten seconds. This is normal on loading screens and after you quit.
 

@@ -232,7 +232,8 @@ class Companion(ThreadingHTTPServer):
         # Request threads only see immutable snapshots. The server loop owns SQLite.
         publication = self.publication
         if publication is None:
-            return b"null"
+            # The page tells a companion that is still at work from one that has never seen a game.
+            return b'{"waiting": "game"}' if self.desk and not self.desk.frame else b"null"
         frame, pool, war = publication
         items, stakes = select_page(frame, pool, hours, view, channel)
         if self.editor and (hours, view, channel) == (DEFAULT_HOURS, "front", ""):
@@ -397,7 +398,8 @@ class Handler(BaseHTTPRequestHandler):
             market = (len(args) > 4 and args[4]) or (len(args) > 6 and "market" in strategy.PARTS[args[6]])
             ready = self.server.wake(page=args[6:] or market, market=market)
             with self.server.timed("news response"):
-                body = self.server.response(*args) if ready else b"null"
+                # Without a game, the figures of a page never become ready. The answer still says why.
+                body = self.server.response(*args) if ready or not self.server.publication else b"null"
             mime = "application/json"
         elif self.path == "/map/live":
             body, mime = livemap.body() if self.server.live else b"null", "application/json"
@@ -480,7 +482,7 @@ def main(*, editor_factory=None, default_folder=None):
             elif cli := editor_cli.executable(provider):
                 def editor_factory(path):
                     return front_editor.Editor(path, selector=select_page, label=editor_cli.LABELS[provider],
-                        identity=(provider, "low"), generate=lambda *a: editor_cli.generate(provider, cli, *a))
+                        identity=editor_cli.identity(provider), generate=lambda *a: editor_cli.generate(provider, cli, *a))
             else:
                 logging.warning("%s executable not found. Using procedural news.", editor_cli.LABELS[provider])
     try:

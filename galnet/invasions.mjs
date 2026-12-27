@@ -1,5 +1,5 @@
 // The Invasions page: what each faction is attacking, what it still lacks and what that means for you.
-import {clock, color, compact, demo, footing, fullName, plain, shortName, span, toll} from './feed.mjs'
+import {clock, color, compact, footing, fullName, plain, shortName, span, toll, waitingFor} from './feed.mjs'
 
 const VIEWS = {operations: 'Operations', fronts: 'Fronts', forces: 'Forces', record: 'Record'}
 const count = (n, one, many = one + 's') => n.toLocaleString('en-US') + ' ' + (n === 1 ? one : many)
@@ -357,8 +357,8 @@ export function invasionPanel({$, el, button, hex, changed, state, render, story
     if (hidden() || !data.invasions) {
       summary = null
       focus = ''
-      if (changed('plans', [hidden(), data === demo])) write('plan', {lines: [hidden() ? 'Intelligence reports are hidden. Turn them on below the map.'
-        : data === demo ? 'This page needs a live game.' : 'Waiting for invasion data…']}, {moved: true})
+      if (changed('plans', [hidden(), data.waiting])) write('plan', {lines: [hidden() ? 'Intelligence reports are hidden. Turn them on below the map.'
+        : data.waiting ? waitingFor(data).line : 'Waiting for invasion data…']}, {moved: true})
       return
     }
     const war = data.war
